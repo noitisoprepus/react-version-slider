@@ -56,6 +56,16 @@
       box-shadow: 0 0 2px 1px #0008;
     }
 
+    #divider svg {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background: white;
+      border-radius: 50%;
+      box-shadow: 0 1px 5px #0005;
+    }
+
     #divider:focus-visible {
       outline: 2px solid #2563eb;
       outline-offset: -2px;
@@ -65,7 +75,11 @@
 <body>
   <iframe id="current" title="Current working tree" data-src="__CURRENT_URL__"></iframe>
   <iframe id="base" title="Base version" data-src="__BASE_URL__"></iframe>
-  <div id="divider" role="slider" tabindex="0" aria-label="Base version visibility" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"></div>
+  <div id="divider" role="slider" tabindex="0" aria-label="Base version visibility" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50">
+    <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
+      <path d="M13 11l-5 5 5 5M19 11l5 5-5 5" fill="none" stroke="#1f2937" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+  </div>
   <script src="/slider.js" type="module"></script>
   <script type="module">
     import { connectParent } from '/bridge.js';
