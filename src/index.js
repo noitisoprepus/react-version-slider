@@ -1,7 +1,7 @@
 import { parseArgs } from 'node:util';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { copyIgnoredEnvFiles, createWorktree, getAppRelativePath, removeWorktree, resolveBaseRef } from './git.js';
+import { copyIgnoredEnvFiles, createWorktree, getBaseAppPath, removeWorktree, resolveBaseRef } from './git.js';
 import { checkPorts, installDependencies, startServers, stopServers, waitForServers } from './server.js';
 import { detectStartCommand } from './detect.js';
 import { startComparison } from './comparison/server.js';
@@ -66,7 +66,7 @@ export async function startComparisonSession(currentDir, options, signal) {
     signal?.throwIfAborted();
 
     worktree = createWorktree(currentDir, commit);
-    const baseDir = join(worktree, getAppRelativePath(currentDir));
+    const baseDir = getBaseAppPath(currentDir, worktree);
     detectStartCommand(baseDir, options.basePort);
     await prepareCheckouts(currentDir, baseDir, signal);
     signal?.throwIfAborted();

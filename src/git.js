@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
-import { constants, copyFileSync, lstatSync, mkdtempSync, rmSync } from 'node:fs';
+import { constants, copyFileSync, lstatSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, sep } from 'node:path';
 
 const createdWorktrees = new Set();
 
@@ -43,8 +43,13 @@ export function createWorktree(cwd, baseRef) {
   }
 }
 
-export function getAppRelativePath(cwd) {
-  return git(cwd, ['rev-parse', '--show-prefix']);
+export function getBaseAppPath(cwd, worktree) {
+  const root = realpathSync(worktree);
+  const app = realpathSync(join(root, git(cwd, ['rev-parse', '--show-prefix'])));
+  if (app !== root && !app.startsWith(root + sep)) {
+    throw new Error('Base app resolves outside the temporary worktree.');
+  }
+  return app;
 }
 
 export function removeWorktree(cwd, path) {

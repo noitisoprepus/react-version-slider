@@ -1,10 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, symlinkSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { copyIgnoredEnvFiles, createWorktree, removeWorktree, resolveBaseRef } from '../src/git.js';
+import { copyIgnoredEnvFiles, createWorktree, getBaseAppPath, removeWorktree, resolveBaseRef } from '../src/git.js';
 
 test('resolves local branches, remote refs and tags and rejects invalid repositories or refs', (t) => {
   const cwd = mkdtempSync(join(tmpdir(), 'version-slider-git-test-'));
@@ -100,4 +100,16 @@ test('copies only ignored app environment files without overwriting existing bas
   assert.equal(readFileSync(join(base, '.env.local'), 'utf8'), 'local');
   assert.equal(existsSync(join(base, '.env.tracked')), false);
   assert.equal(existsSync(join(base, '.env.other')), false);
+});
+
+test('rejects a base app symlink outside the worktree', t => {
+  const cwd = mkdtempSync(join(tmpdir(), 'version-slider-path-'));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  execFileSync('git', ['init', '-q'], { cwd });
+  const app = join(cwd, 'app');
+  const base = join(cwd, 'base');
+  mkdirSync(app);
+  mkdirSync(base);
+  symlinkSync(app, join(base, 'app'), 'junction');
+  assert.throws(() => getBaseAppPath(app, base), /outside the temporary worktree/);
 });
