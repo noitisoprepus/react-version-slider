@@ -5,6 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>React version slider</title>
   <style>
+    :root {
+      --split: 50%;
+    }
+
     html, body {
       width: 100%;
       height: 100%;
@@ -20,13 +24,48 @@
       border: 0;
     }
 
+    .dragging iframe {
+      pointer-events: none;
+    }
+
+    .dragging {
+      cursor: ew-resize;
+      user-select: none;
+    }
+
     #base {
-      clip-path: inset(0 50% 0 0);
+      clip-path: inset(0 calc(100% - var(--split)) 0 0);
+    }
+
+    #divider {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: var(--split);
+      width: 16px;
+      transform: translateX(-50%);
+      cursor: ew-resize;
+      touch-action: none;
+    }
+
+    #divider::before {
+      content: '';
+      position: absolute;
+      inset: 0 7px;
+      background: white;
+      box-shadow: 0 0 2px 1px #0008;
+    }
+
+    #divider:focus-visible {
+      outline: 2px solid #2563eb;
+      outline-offset: -2px;
     }
   </style>
 </head>
 <body>
   <iframe id="current" title="Current working tree" src="__CURRENT_URL__"></iframe>
   <iframe id="base" title="Base version" src="__BASE_URL__"></iframe>
+  <div id="divider" role="slider" tabindex="0" aria-label="Base version visibility" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"></div>
+  <script src="/slider.js" type="module"></script>
 </body>
 </html>

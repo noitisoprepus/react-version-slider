@@ -6,8 +6,13 @@ export async function startComparison({ basePort, currentPort }) {
   const html = readFileSync(new URL('./index.html', import.meta.url), 'utf8')
     .replace('__BASE_URL__', `http://localhost:${basePort}/`)
     .replace('__CURRENT_URL__', `http://localhost:${currentPort}/`);
+  const slider = readFileSync(new URL('./slider.js', import.meta.url));
 
   const server = createServer((req, res) => {
+    if (req.url === '/slider.js') {
+      res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8' }).end(slider);
+      return;
+    }
     if (req.url !== '/') {
       res.writeHead(404).end();
       return;

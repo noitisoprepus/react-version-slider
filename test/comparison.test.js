@@ -11,5 +11,9 @@ test('hosts the comparison page on a separate local port with both app URLs', as
   const html = await response.text();
   assert.match(html, /id="base"[^>]*src="http:\/\/localhost:5174\/"/);
   assert.match(html, /id="current"[^>]*src="http:\/\/localhost:5173\/"/);
+  assert.match(html, /role="slider"/);
+  const slider = await fetch(new URL('/slider.js', comparison.url));
+  assert.equal(slider.status, 200);
+  assert.match(slider.headers.get('content-type'), /javascript/);
   assert.equal((await fetch(new URL('/missing', comparison.url))).status, 404);
 });
