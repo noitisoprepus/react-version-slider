@@ -49,7 +49,9 @@ export function detectStartCommand(cwd, port) {
     /^vite(?:\s+(?:dev|serve))?(?:\s+--.*)?$/.test(pkg.scripts?.[name]?.trim() || ''));
   const cra = scripts.find(name =>
     /^react-scripts\s+start(?:\s|$)/.test(pkg.scripts?.[name]?.trim() || ''));
-  const script = vite || cra;
+  const next = scripts.find(name =>
+    /^next\s+dev(?:\s|$)/.test(pkg.scripts?.[name]?.trim() || ''));
+  const script = vite || cra || next;
 
   if (!script) {
     throw new Error(`No supported React development script found in ${cwd}.`);
@@ -57,9 +59,10 @@ export function detectStartCommand(cwd, port) {
 
   const args = ['run', script];
   const env = {};
-  if (vite) {
+  if (vite || !cra) {
     if (command === 'npm') args.push('--');
-    args.push('--port', String(port), '--strictPort');
+    args.push('--port', String(port));
+    if (vite) args.push('--strictPort');
   } else {
     env.PORT = String(port);
     env.BROWSER = 'none';

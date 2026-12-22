@@ -65,6 +65,25 @@ test('detects CRA development scripts and configures PORT without opening an ext
   }
 });
 
+test('detects Next.js development commands and rejects production-only scripts', (t) => {
+  const cwd = mkdtempSync(join(tmpdir(), 'version-slider-detect-test-'));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  const pkgFile = join(cwd, 'package.json');
+
+  for (const manager of ['npm', 'yarn', 'pnpm']) {
+    writeFileSync(pkgFile, JSON.stringify({
+      dependencies: { react: '*', next: '*' },
+      scripts: { dev: 'next dev --turbopack', start: 'next start' },
+      packageManager: `${manager}@1.0.0`,
+    }));
+    const args = ['run', 'dev', ...(manager === 'npm' ? ['--'] : []), '--port', '5174'];
+    assert.deepEqual(detectStartCommand(cwd, 5174), { command: manager, args, env: {} });
+  }
+
+  writeFileSync(pkgFile, JSON.stringify({ dependencies: { react: '*', next: '*' }, scripts: { start: 'next start' } }));
+  assert.throws(() => detectStartCommand(cwd, 5174), /No supported React development script/);
+});
+
 test('detects npm, yarn and pnpm by packageManager or lockfile', (t) => {
   const cwd = mkdtempSync(join(tmpdir(), 'version-slider-detect-test-'));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
