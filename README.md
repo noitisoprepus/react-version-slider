@@ -2,7 +2,9 @@
 
 Compare a React app in your working tree with a Git branch, ref, or tag. A draggable divider shows both versions side by side, with synchronized routes, scrolling, and common interactions.
 
-Use it to review a redesign before committing your changes: compare your current working tree with the release branch and move through the same pages and interactions in both versions.
+<img width="1280" height="643" alt="demo_react-version-slider" src="https://github.com/user-attachments/assets/950b5b9b-5f5d-4051-9235-dcdfaa72cb7f" />
+
+Sample use case: Review a redesign before committing changes. Compare your current working tree with the release branch and move through the same pages and interactions in both versions.
 
 ## Requirements
 
