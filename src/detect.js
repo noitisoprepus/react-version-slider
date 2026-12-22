@@ -40,3 +40,20 @@ export function detectPackageManager(cwd, pkg) {
 
   return managers[0] || 'npm';
 }
+
+export function detectStartCommand(cwd, port) {
+  const pkg = readReactPackage(cwd);
+  const command = detectPackageManager(cwd, pkg);
+  const script = ['dev', 'start'].find(name =>
+    /^vite(?:\s+(?:dev|serve))?(?:\s+--.*)?$/.test(pkg.scripts?.[name]?.trim() || ''));
+
+  if (!script) {
+    throw new Error(`No supported React development script found in ${cwd}.`);
+  }
+
+  const args = ['run', script];
+  if (command === 'npm') args.push('--');
+  args.push('--port', String(port), '--strictPort');
+
+  return { command, args, env: {} };
+}

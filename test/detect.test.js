@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { detectPackageManager, readReactPackage } from '../src/detect.js';
+import { detectPackageManager, detectStartCommand, readReactPackage } from '../src/detect.js';
 
 test('recognizes React package metadata and rejects missing, malformed and non-React packages', (t) => {
   const cwd = mkdtempSync(join(tmpdir(), 'version-slider-detect-test-'));
@@ -21,6 +21,29 @@ test('recognizes React package metadata and rejects missing, malformed and non-R
     writeFileSync(pkgFile, JSON.stringify(pkg));
     assert.deepEqual(readReactPackage(cwd), pkg);
   }
+});
+
+test('detects Vite development scripts and passes the requested port', (t) => {
+  const cwd = mkdtempSync(join(tmpdir(), 'version-slider-detect-test-'));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  const pkgFile = join(cwd, 'package.json');
+
+  for (const [manager, script, body] of [
+    ['npm', 'dev', 'vite'],
+    ['yarn', 'start', 'vite --host'],
+    ['pnpm', 'dev', 'vite serve'],
+  ]) {
+    writeFileSync(pkgFile, JSON.stringify({
+      dependencies: { react: '*' },
+      scripts: { [script]: body },
+      packageManager: `${manager}@1.0.0`,
+    }));
+    const args = ['run', script, ...(manager === 'npm' ? ['--'] : []), '--port', '3001', '--strictPort'];
+    assert.deepEqual(detectStartCommand(cwd, 3001), { command: manager, args, env: {} });
+  }
+
+  writeFileSync(pkgFile, JSON.stringify({ dependencies: { react: '*' }, scripts: { dev: 'vite build', start: 'vite preview' } }));
+  assert.throws(() => detectStartCommand(cwd, 3001), /No supported React development script/);
 });
 
 test('detects npm, yarn and pnpm by packageManager or lockfile', (t) => {
