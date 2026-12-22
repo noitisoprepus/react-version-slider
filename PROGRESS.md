@@ -95,6 +95,7 @@ Use the user's React project at `/mnt/2c7b60ed-34d4-4abb-9402-1afec55c8962/Devel
 
 ## Documentation and end-to-end verification
 
-- [ ] Write `README.md` with usage examples, supported React setups, all CLI options, setup requirements and interaction-mirroring limitations. **Verify** the documented commands and options match the executable.
+- [x] Write `README.md` with usage examples, supported React setups, all CLI options, setup requirements and interaction-mirroring limitations. **Verify** the documented commands and options match the executable.
+  - Added usage, CLI flags, supported and tested setups, worktree preparation, and synchronization limitations. Verified example arguments against the actual parser and confirmed the README and runtime files are included in `npm pack --dry-run`. Next, verify the packed package through npx.
 - [ ] Verify the packed npm package via the `npx react-version-slider main` entry point in a temporary fixture. **Verify** both instances start, the comparison UI opens, and the default and custom ports work; repeat with `--no-open`.
 - [ ] Verify the complete comparison flow in supported React fixtures. **Verify** slider, bidirectional routes, scroll, clicks, form inputs, current-layer hot reload and Ctrl+C cleanup against all success criteria in `PLAN.md`.
