@@ -1,4 +1,5 @@
 import { createServer } from 'node:http';
+import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { readFileSync } from 'node:fs';
 import { startProxy } from './proxy.js';
@@ -25,7 +26,8 @@ export async function startComparison({ basePort, currentPort }) {
 
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
-  const url = `http://127.0.0.1:${server.address().port}/`;
+  const domain = `${randomUUID()}.localhost`;
+  const url = `http://slider.${domain}:${server.address().port}/`;
   const proxies = [];
   let closed;
   const close = () => closed ??= Promise.all([
@@ -34,7 +36,9 @@ export async function startComparison({ basePort, currentPort }) {
   ]);
 
   try {
-    for (const port of [basePort, currentPort]) proxies.push(await startProxy(port, new URL(url).origin));
+    const origin = new URL(url).origin;
+    proxies.push(await startProxy(basePort, origin, `base.${domain}`));
+    proxies.push(await startProxy(currentPort, origin, `current.${domain}`));
     html = template.replace('__BASE_URL__', proxies[0].url).replace('__CURRENT_URL__', proxies[1].url);
   } catch (error) {
     await close();

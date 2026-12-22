@@ -30,6 +30,7 @@ test('hosts the comparison page with two independent injection proxies', async (
   const html = await response.text();
   const base = html.match(/id="base"[^>]*src="([^"]+)"/)[1];
   const current = html.match(/id="current"[^>]*src="([^"]+)"/)[1];
+  assert.notEqual(new URL(base).hostname, new URL(current).hostname);
   assert.notEqual(new URL(base).port, new URL(current).port);
   assert.notEqual(new URL(base).port, String(apps[0].address().port));
   assert.notEqual(new URL(current).port, String(apps[1].address().port));

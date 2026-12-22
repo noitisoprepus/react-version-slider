@@ -14,7 +14,7 @@ const scripts = new Map([
 ]);
 const decompress = { br: brotliDecompressSync, gzip: gunzipSync, deflate: inflateSync };
 
-export async function startProxy(port, parentOrigin) {
+export async function startProxy(port, parentOrigin, hostname) {
   const script = `<script type="module" src="${injectorPath}?parent=${encodeURIComponent(parentOrigin)}"></script>`;
   const sockets = new Set();
   const server = createServer((req, res) => {
@@ -98,7 +98,7 @@ export async function startProxy(port, parentOrigin) {
   await once(server, 'listening');
 
   return {
-    url: `http://127.0.0.1:${server.address().port}/`,
+    url: `http://${hostname}:${server.address().port}/`,
     close: () => new Promise((resolve, reject) => {
       server.close(error => error ? reject(error) : resolve());
       for (const socket of sockets) socket.destroy();
