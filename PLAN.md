@@ -211,7 +211,7 @@ On exit, perform the following.
 
 These questions arose during review of the source plan.
 
-- **Worktree checkout.** The specified `git worktree add <path> <base-branch>` command can fail when that branch is already checked out. Is a detached worktree at the requested ref acceptable, including for remote refs and tags?
+- **Worktree checkout (resolved).** Use `git worktree add --detach <path> <resolved-commit>` so local branches already checked out, remote refs, and tags can all be compared without moving a branch or disturbing dirty changes. Create the worktree in the system temp directory.
 - **Dependency and environment setup.** A fresh worktree generally lacks installed dependencies and ignored environment files. Should the tool install dependencies automatically, reuse the current project's installed dependencies, or require manual setup? How should environment files be handled, especially if the branches use different dependencies?
 - **Project detection.** Should each version be detected independently if scripts, frameworks, lockfiles or package managers differ? What should happen with multiple lockfiles, missing scripts, or React apps in a monorepo/subdirectory?
 - **Comparison page and injection.** The plan specifies `postMessage` and separate app ports but gives no comparison server port or mechanism to inject a script into cross-origin pages without modifying checked-out source files. How should the page be hosted, scripts injected, and HMR connections preserved? How should locally configured CSP or frame restrictions be handled?

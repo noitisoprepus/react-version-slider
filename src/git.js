@@ -1,4 +1,7 @@
 import { execFileSync } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 function git(cwd, args) {
   return execFileSync('git', args, {
@@ -21,5 +24,18 @@ export function resolveBaseRef(cwd, baseRef) {
     return git(cwd, ['rev-parse', '--verify', '--end-of-options', `${baseRef}^{commit}`]);
   } catch {
     throw new Error(`Base ref does not exist or does not reference a commit: ${baseRef}`);
+  }
+}
+
+export function createWorktree(cwd, baseRef) {
+  const commit = resolveBaseRef(cwd, baseRef);
+  const path = mkdtempSync(join(tmpdir(), 'react-version-slider-'));
+
+  try {
+    git(cwd, ['worktree', 'add', '--detach', path, commit]);
+    return path;
+  } catch (error) {
+    rmSync(path, { recursive: true, force: true });
+    throw new Error(`Could not create base worktree: ${error.stderr || error.message}`, { cause: error });
   }
 }

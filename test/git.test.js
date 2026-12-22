@@ -1,10 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { resolveBaseRef } from '../src/git.js';
+import { createWorktree, resolveBaseRef } from '../src/git.js';
 
 test('resolves local branches, remote refs and tags and rejects invalid repositories or refs', (t) => {
   const cwd = mkdtempSync(join(tmpdir(), 'version-slider-git-test-'));
@@ -26,4 +26,29 @@ test('resolves local branches, remote refs and tags and rejects invalid reposito
 
   assert.throws(() => resolveBaseRef(cwd, 'missing'), /Base ref does not exist/);
   assert.throws(() => resolveBaseRef(cwd, '--help'), /Base ref does not exist/);
+});
+
+test('creates a detached worktree from the checked-out branch without touching dirty changes', (t) => {
+  const cwd = mkdtempSync(join(tmpdir(), 'version-slider-git-test-'));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  const git = (...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
+
+  git('init', '-q', '-b', 'main');
+  writeFileSync(join(cwd, 'app.txt'), 'base');
+  git('add', 'app.txt');
+  git('-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '-q', '-m', 'Base');
+  writeFileSync(join(cwd, 'app.txt'), 'dirty');
+  writeFileSync(join(cwd, 'untracked.txt'), 'untracked');
+  const status = git('status', '--porcelain');
+
+  const worktree = createWorktree(cwd, 'main');
+  t.after(() => rmSync(worktree, { recursive: true, force: true }));
+
+  assert.equal(readFileSync(join(worktree, 'app.txt'), 'utf8'), 'base');
+  assert.equal(execFileSync('git', ['rev-parse', 'HEAD'], { cwd: worktree, encoding: 'utf8' }).trim(), git('rev-parse', 'HEAD'));
+  assert.equal(execFileSync('git', ['branch', '--show-current'], { cwd: worktree, encoding: 'utf8' }).trim(), '');
+  assert.equal(readFileSync(join(cwd, 'app.txt'), 'utf8'), 'dirty');
+  assert.equal(readFileSync(join(cwd, 'untracked.txt'), 'utf8'), 'untracked');
+  assert.equal(git('status', '--porcelain'), status);
+  assert.equal(git('branch', '--show-current'), 'main');
 });

@@ -20,7 +20,8 @@ Each checkbox represents one independently testable commit. Complete steps in or
 
 - [x] Validate repository and base ref. **Verify** a temporary Git repository accepts local branches, remote-tracking refs and tags, and reports clear errors for missing refs and non-repositories.
   - Added Git working-tree validation and commit resolution. Tests passed for local branches, remote refs, tags, commit IDs, and missing or invalid refs and directories. Next, create the isolated worktree.
-- [ ] Create an isolated temporary base worktree safely. **Verify** the checked-out snapshot matches the requested ref and the original checkout, including dirty changes, remains intact. Cover an already checked-out base branch according to the resolved worktree decision.
+- [x] Create an isolated temporary base worktree safely. **Verify** the checked-out snapshot matches the requested ref and the original checkout, including dirty changes, remains intact. Cover an already checked-out base branch according to the resolved worktree decision.
+  - Used a detached worktree in system temp at the resolved commit, with the decision recorded in `PLAN.md`. Six tests passed, including preservation of dirty and untracked files on an already checked-out branch. Next, remove worktrees safely.
 - [ ] Remove the tool-created worktree safely. **Verify** removal clears its path and Git worktree registration without affecting the original checkout, including a repeated cleanup call.
 
 ## React project detection (`src/detect.js`)
