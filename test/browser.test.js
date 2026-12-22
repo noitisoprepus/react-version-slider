@@ -5,7 +5,7 @@ import { once } from 'node:events';
 import { createRequire } from 'node:module';
 import { startComparison } from '../src/comparison/server.js';
 
-test('keeps frame cookies separate and synchronizes delayed routes and unambiguous clicks', {
+test('isolates cookies and synchronizes routes, clicks and continuous scrolling', {
   skip: !process.env.SLIDER_BROWSER && 'Set SLIDER_BROWSER to a Chromium executable and make playwright available via NODE_PATH',
 }, async t => {
   const { chromium } = createRequire(import.meta.url)('playwright');
@@ -47,6 +47,23 @@ test('keeps frame cookies separate and synchronizes delayed routes and unambiguo
   await current.locator('#ok').click();
   await base.waitForFunction(() => document.body.dataset.clicked === 'yes');
   assert.equal(await base.title(), '');
+  for (const frame of [current, base]) {
+    await frame.evaluate(() => { document.body.style.height = '3000px'; });
+  }
+  await base.evaluate(() => {
+    window.positions = [];
+    window.addEventListener('scroll', () => positions.push(scrollY));
+  });
+  await current.evaluate(async () => {
+    for (let step = 1; step <= 12; step++) {
+      await new Promise(requestAnimationFrame);
+      window.scrollTo(0, step * 50);
+    }
+  });
+  await base.waitForFunction(() => positions.at(-1) === 600);
+  assert.ok(await base.evaluate(() => positions.some(y => y > 0 && y < 600)));
+  await base.evaluate(() => window.scrollTo(0, 0));
+  await current.waitForFunction(() => scrollY === 0);
   await current.evaluate(() => { location.hash = 'section'; });
   await base.waitForURL('**/latest#section');
   await base.evaluate(() => { location.href = '/next'; });
