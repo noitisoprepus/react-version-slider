@@ -11,7 +11,9 @@ function describe(element) {
       parts.unshift(`${node.localName}:nth-child(${index})`);
     }
     selector = ['body', ...parts].join(' > ');
-    text = element.textContent.trim().replace(/\s+/g, ' ').slice(0, 120);
+    if (!(element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement || element instanceof HTMLSelectElement)) {
+      text = element.textContent.trim().replace(/\s+/g, ' ').slice(0, 120);
+    }
   }
 
   return { selector, tag: element.localName, type: element.type, text };
@@ -42,6 +44,11 @@ function canMirrorClick(element) {
   return true;
 }
 
+function isTextInput(element) {
+  return element instanceof HTMLTextAreaElement ||
+    (element instanceof HTMLInputElement && ['text', 'search', 'email', 'url', 'tel', 'number'].includes(element.type));
+}
+
 export function syncInteractions(bridge) {
   document.addEventListener('click', event => {
     if (!event.isTrusted || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || !(event.target instanceof Element)) return;
@@ -53,5 +60,20 @@ export function syncInteractions(bridge) {
   bridge.on('click', target => {
     const element = matchingElement(target);
     if (canMirrorClick(element)) element.click();
+  });
+
+  document.addEventListener('input', event => {
+    if (event.isTrusted && isTextInput(event.target)) {
+      bridge.send('text', { target: describe(event.target), value: event.target.value });
+    }
+  }, true);
+
+  bridge.on('text', message => {
+    const element = matchingElement(message?.target);
+    if (!isTextInput(element) || typeof message.value !== 'string' || element.value === message.value) return;
+
+    const prototype = element instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+    Object.getOwnPropertyDescriptor(prototype, 'value').set.call(element, message.value);
+    element.dispatchEvent(new Event('input', { bubbles: true }));
   });
 }

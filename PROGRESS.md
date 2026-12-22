@@ -72,7 +72,8 @@ Use the user's React project at `/mnt/2c7b60ed-34d4-4abb-9402-1afec55c8962/Devel
   - Added debounced document scroll mirroring and suppression of applied offsets. All twenty-one Node tests and Playwright wheel tests passed in both directions, including clamping on a shorter page without bouncing. Next, mirror basic clicks.
 - [x] Mirror basic clicks using captured and serialized events. **Verify** matching buttons work in both directions, an absent matching element is handled according to the agreed rules, and replayed clicks do not repeat indefinitely.
   - Added delegated trusted-click capture, stable-ID or structural target matching, and replay without echo. All twenty-one Node tests and real React browser checks passed for both directions, nested click targets, missing elements, and no duplicate events. Form submissions are skipped by default and verified to occur only in the active frame. Next, mirror simple text inputs.
-- [ ] Mirror simple text field inputs. **Verify** values and corresponding React input handling update in both directions without feedback loops.
+- [x] Mirror simple text field inputs. **Verify** values and corresponding React input handling update in both directions without feedback loops.
+  - Added native value-setter and input-event replay for text fields and textareas, including React-controlled inputs. All twenty-one Node tests and browser checks passed in both directions, with password inputs excluded. Next, mirror checkboxes and selects.
 - [ ] Mirror checkbox and select changes. **Verify** checked and selected states update React-managed components on both sides without duplicate events.
 
 ## Hot reload resilience
