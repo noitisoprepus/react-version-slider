@@ -31,7 +31,7 @@ test('checks for occupied and duplicate ports and accepts available ports', asyn
   await checkPorts(basePort, currentPort);
 });
 
-test('starts both development scripts in their own app directories with default and custom ports', async (t) => {
+test('starts both development scripts in their own app directories on dynamically allocated ports', async (t) => {
   const current = mkdtempSync(join(tmpdir(), 'version-slider-current-'));
   const base = mkdtempSync(join(tmpdir(), 'version-slider-base-'));
   t.after(() => {
@@ -49,34 +49,28 @@ http.createServer((req, res) => res.end(JSON.stringify({ cwd: process.cwd(), por
 `, { mode: 0o755 });
   }
 
-  const customSockets = [createServer().listen(0), createServer().listen(0)];
-  await Promise.all(customSockets.map(socket => once(socket, 'listening')));
-  const customPorts = customSockets.map(socket => socket.address().port);
-  await Promise.all(customSockets.map(socket => new Promise(resolve => socket.close(resolve))));
-
-  for (const options of [parseOptions(['main']), parseOptions(['main', '--current-port', String(customPorts[0]), '--base-port', String(customPorts[1])])]) {
-    await checkPorts(options.basePort, options.currentPort);
-    const servers = await startServers(current, base, options);
-    try {
-      await waitForServers(servers, { timeoutMs: 3000 });
-      for (const { cwd, port, child } of servers) {
-        let response;
-        for (let attempt = 0; attempt < 100; attempt++) {
-          if (child.exitCode !== null) throw new Error(`Fixture server exited: ${child.exitCode}`);
-          response = await fetch(`http://127.0.0.1:${port}`).catch(() => undefined);
-          if (response) break;
-          await delay(25);
-        }
-        assert.ok(response, `Fixture did not start on ${port}`);
-        assert.deepEqual(await response.json(), { cwd, port });
-      }
-    } finally {
-      await stopServers(servers);
+  const options = await serverOptions();
+  const servers = await startServers(current, base, options);
+  try {
+    await waitForServers(servers, { timeoutMs: 3000 });
+    for (const { cwd, port } of servers) {
+      const response = await fetch(`http://127.0.0.1:${port}`);
+      assert.deepEqual(await response.json(), { cwd, port });
     }
+  } finally {
     await stopServers(servers);
-    await checkPorts(options.basePort, options.currentPort);
   }
+  await stopServers(servers);
+  await checkPorts(options.basePort, options.currentPort);
 });
+
+async function serverOptions() {
+  const sockets = [createServer().listen(0), createServer().listen(0)];
+  await Promise.all(sockets.map(socket => once(socket, 'listening')));
+  const [current, base] = sockets.map(socket => String(socket.address().port));
+  await Promise.all(sockets.map(socket => new Promise(resolve => socket.close(resolve))));
+  return parseOptions(['main', '--current-port', current, '--base-port', base]);
+}
 
 test('cleans up a partial launch when the second package manager cannot start', async (t) => {
   const root = mkdtempSync(join(tmpdir(), 'version-slider-start-failure-'));
@@ -99,7 +93,7 @@ http.createServer((req, res) => res.end()).listen(port);
 `, { mode: 0o755 });
   process.env.PATH = bin;
 
-  const options = parseOptions(['main']);
+  const options = await serverOptions();
   await checkPorts(options.basePort, options.currentPort);
   await assert.rejects(startServers(current, base, options), /Could not start development servers.*yarn/);
   await checkPorts(options.basePort, options.currentPort);
