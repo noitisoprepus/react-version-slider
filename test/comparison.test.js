@@ -118,3 +118,30 @@ test('checks comparison and proxy hosts and rejects foreign writes and upgrades'
   assert.equal(await status(base, { ...upgrade, origin: 'http://unrelated.example' }), 403);
   assert.equal(await status(base, { ...upgrade, host: 'unrelated.example' }), 403);
 });
+
+test('streams the injected head before the upstream body finishes', async t => {
+  let upstream;
+  const app = createServer((req, res) => {
+    upstream = res;
+    res.writeHead(200, { 'Content-Type': 'text/html' });
+    res.write('<head><title>早</title></he');
+    setImmediate(() => res.write('ad><body>'));
+  }).listen(0, '127.0.0.1');
+  await once(app, 'listening');
+  const port = app.address().port;
+  const comparison = await startComparison({ basePort: port, currentPort: port });
+  t.after(async () => {
+    upstream?.end();
+    await comparison.close();
+    app.close();
+  });
+  const html = await (await fetch(comparison.url)).text();
+  const url = html.match(/id="base"[^>]*src="([^"]+)"/)[1];
+  const response = await fetch(url, { signal: AbortSignal.timeout(3000) });
+  let body = '';
+  for await (const chunk of response.body.pipeThrough(new TextDecoderStream())) {
+    body += chunk;
+    if (body.endsWith('<body>')) upstream.end('done</body>');
+  }
+  assert.match(body, /<title>早<\/title><script .*<\/script><\/head><body>done<\/body>/);
+});

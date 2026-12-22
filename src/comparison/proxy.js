@@ -2,7 +2,8 @@ import { createServer, request } from 'node:http';
 import { connect } from 'node:net';
 import { once } from 'node:events';
 import { readFileSync } from 'node:fs';
-import { brotliDecompressSync, gunzipSync, inflateSync } from 'node:zlib';
+import { pipeline } from 'node:stream/promises';
+import { createBrotliDecompress, createGunzip, createInflate } from 'node:zlib';
 
 const injectorPath = '/__react-version-slider__/injector.js';
 const scripts = new Map([
@@ -12,7 +13,33 @@ const scripts = new Map([
   ['/__react-version-slider__/scroll.js', readFileSync(new URL('../sync/scroll.js', import.meta.url))],
   ['/__react-version-slider__/interaction.js', readFileSync(new URL('../sync/interaction.js', import.meta.url))],
 ]);
-const decompress = { br: brotliDecompressSync, gzip: gunzipSync, deflate: inflateSync };
+const decompress = { br: createBrotliDecompress, gzip: createGunzip, deflate: createInflate };
+
+async function* injectHead(source, script) {
+  let prefix = Buffer.alloc(0);
+  let injected = false;
+  for await (const chunk of source) {
+    if (!prefix) {
+      yield chunk;
+      continue;
+    }
+    prefix = Buffer.concat([prefix, chunk]);
+    const index = prefix.toString('latin1').search(/<\/head\s*>/i);
+    if (index !== -1) {
+      yield prefix.subarray(0, index);
+      yield script;
+      yield prefix.subarray(index);
+      injected = true;
+    } else if (prefix.length >= 65536) {
+      yield prefix;
+    } else {
+      continue;
+    }
+    prefix = null;
+  }
+  if (prefix) yield prefix;
+  if (!injected) yield script;
+}
 
 export function validRequest(req, hostname) {
   const host = `${hostname}:${req.socket.localPort}`;
@@ -63,16 +90,13 @@ export async function startProxy(port, parentOrigin, hostname) {
       }
 
       try {
-        const chunks = [];
-        for await (const chunk of response) chunks.push(chunk);
-        const body = Buffer.concat(chunks);
-        const html = (Object.hasOwn(decompress, encoding) ? decompress[encoding](body) : body).toString('utf8');
-        const injected = /<\/head\s*>/i.test(html) ? html.replace(/<\/head\s*>/i, `${script}$&`) : html + script;
         delete headers['content-length'];
         delete headers['content-encoding'];
         delete headers.etag;
         headers['cache-control'] = 'no-store';
-        res.writeHead(response.statusCode, headers).end(injected);
+        const decoders = Object.hasOwn(decompress, encoding) ? [decompress[encoding]()] : [];
+        res.writeHead(response.statusCode, headers);
+        await pipeline(response, ...decoders, source => injectHead(source, script), res);
       } catch (error) {
         fail(error);
       }
