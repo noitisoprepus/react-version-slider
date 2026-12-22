@@ -5,11 +5,12 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createServer } from 'node:net';
+import { createServer as createHttpServer } from 'node:http';
 import { once } from 'node:events';
 import { setTimeout as delay } from 'node:timers/promises';
 import { createWorktree, removeWorktree } from '../src/git.js';
 import { parseOptions, prepareCheckouts } from '../src/index.js';
-import { checkPorts, startServers } from '../src/server.js';
+import { checkPorts, startServers, waitForServers } from '../src/server.js';
 
 test('checks for occupied and duplicate ports and accepts available ports', async (t) => {
   const first = createServer().listen(0);
@@ -57,6 +58,7 @@ http.createServer((req, res) => res.end(JSON.stringify({ cwd: process.cwd(), por
     await checkPorts(options.basePort, options.currentPort);
     const servers = await startServers(current, base, options);
     try {
+      await waitForServers(servers, { timeoutMs: 3000 });
       for (const { cwd, port, child } of servers) {
         let response;
         for (let attempt = 0; attempt < 100; attempt++) {
@@ -79,6 +81,28 @@ http.createServer((req, res) => res.end(JSON.stringify({ cwd: process.cwd(), por
       }
     }
   }
+});
+
+test('waits for both HTTP 200 responses and reports timeout or early exit', async (t) => {
+  let status = 503;
+  const first = createHttpServer((req, res) => res.writeHead(200).end()).listen(0);
+  const second = createHttpServer((req, res) => res.writeHead(status).end()).listen(0);
+  t.after(() => {
+    first.close();
+    second.close();
+  });
+  await Promise.all([once(first, 'listening'), once(second, 'listening')]);
+  const child = { exitCode: null, signalCode: null };
+  const servers = [first, second].map(server => ({ child, port: server.address().port }));
+
+  await assert.rejects(waitForServers(servers, { timeoutMs: 200 }), /Timed out.*HTTP 503/);
+  const ready = waitForServers(servers, { timeoutMs: 2000 });
+  await delay(150);
+  status = 200;
+  await ready;
+
+  child.exitCode = 1;
+  await assert.rejects(waitForServers(servers), /exited before readiness \(1\)/);
 });
 
 test('prepares the current checkout and fresh base with different local dependency versions', async (t) => {

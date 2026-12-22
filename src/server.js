@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:net';
 import { once } from 'node:events';
+import { setTimeout as delay } from 'node:timers/promises';
 import { detectInstallCommand, detectStartCommand } from './detect.js';
 
 export async function checkPorts(basePort, currentPort) {
@@ -64,5 +65,42 @@ export async function startServers(currentDir, baseDir, { currentPort, basePort 
   } catch (error) {
     for (const { child } of servers) signalServer(child, 'SIGTERM');
     throw new Error(`Could not start development servers: ${error.message}`, { cause: error });
+  }
+}
+
+export async function waitForServers(servers, { timeoutMs = 120_000, signal } = {}) {
+  const deadline = Date.now() + timeoutMs;
+  const pending = new Map(servers.map(server => [server, 'no HTTP response']));
+
+  while (pending.size) {
+    signal?.throwIfAborted();
+    for (const { child, port } of servers) {
+      if (child.exitCode !== null || child.signalCode !== null) {
+        throw new Error(`Development server on port ${port} exited before readiness (${child.signalCode || child.exitCode}).`);
+      }
+    }
+
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) {
+      const details = Array.from(pending, ([{ port }, status]) => `${port} (${status})`).join(', ');
+      throw new Error(`Timed out waiting for HTTP 200 from port(s) ${details}.`);
+    }
+
+    await Promise.all(Array.from(pending.keys(), async server => {
+      const timeout = AbortSignal.timeout(Math.min(1000, remaining));
+      try {
+        const response = await fetch(`http://localhost:${server.port}/`, {
+          redirect: 'manual',
+          signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+        });
+        await response.body?.cancel();
+        if (response.status === 200) pending.delete(server);
+        else pending.set(server, `HTTP ${response.status}`);
+      } catch {
+        signal?.throwIfAborted();
+      }
+    }));
+
+    if (pending.size) await delay(Math.max(0, Math.min(100, deadline - Date.now())), undefined, { signal });
   }
 }
