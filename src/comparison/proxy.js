@@ -9,6 +9,7 @@ const scripts = new Map([
   [injectorPath, readFileSync(new URL('./injector.js', import.meta.url))],
   ['/__react-version-slider__/bridge.js', readFileSync(new URL('../sync/bridge.js', import.meta.url))],
   ['/__react-version-slider__/route.js', readFileSync(new URL('../sync/route.js', import.meta.url))],
+  ['/__react-version-slider__/scroll.js', readFileSync(new URL('../sync/scroll.js', import.meta.url))],
 ]);
 const decompress = { br: brotliDecompressSync, gzip: gunzipSync, deflate: inflateSync };
 
