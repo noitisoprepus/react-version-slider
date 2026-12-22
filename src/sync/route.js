@@ -1,12 +1,9 @@
-const mirroredNavigationKey = '__react-version-slider-mirrored-route';
-
 function route() {
   return location.pathname + location.search + location.hash;
 }
 
 export function syncRoute(bridge) {
-  let previous = sessionStorage.getItem(mirroredNavigationKey) ? route() : undefined;
-  sessionStorage.removeItem(mirroredNavigationKey);
+  let previous = route();
 
   function publish() {
     const current = route();
@@ -31,9 +28,9 @@ export function syncRoute(bridge) {
     const target = new URL(path, location.origin);
     if (target.origin !== location.origin || target.href === location.href) return;
 
-    sessionStorage.setItem(mirroredNavigationKey, '1');
+    previous = path;
     location.replace(target.href);
   });
 
-  publish();
+  bridge.send('ready', previous);
 }

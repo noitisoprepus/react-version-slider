@@ -51,7 +51,7 @@ test('hosts the comparison page with two independent injection proxies', async (
       const injected = body.match(/<script type="module" src="([^"]+)"/)[1];
       const scriptUrl = new URL(injected, url);
       assert.equal(scriptUrl.searchParams.get('parent'), new URL(comparison.url).origin);
-      assert.match(await (await fetch(scriptUrl)).text(), /react-version-slider:ready/);
+      assert.match(await (await fetch(scriptUrl)).text(), /syncRoute/);
       assert.match(await (await fetch(new URL('./bridge.js', scriptUrl))).text(), /connectFrame/);
       assert.match(await (await fetch(new URL('./route.js', scriptUrl))).text(), /syncRoute/);
       assert.match(await (await fetch(new URL('./scroll.js', scriptUrl))).text(), /syncScroll/);

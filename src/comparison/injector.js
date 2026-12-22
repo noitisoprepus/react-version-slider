@@ -10,5 +10,4 @@ if (bridge) {
   syncRoute(bridge);
   syncScroll(bridge);
   syncInteractions(bridge);
-  window.parent.postMessage({ type: 'react-version-slider:ready' }, parentOrigin);
 }
