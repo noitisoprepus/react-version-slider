@@ -10,7 +10,7 @@ import { once } from 'node:events';
 import { setTimeout as delay } from 'node:timers/promises';
 import { createWorktree, removeWorktree } from '../src/git.js';
 import { parseOptions, prepareCheckouts } from '../src/index.js';
-import { checkPorts, startServers, waitForServers } from '../src/server.js';
+import { checkPorts, startServers, stopServers, waitForServers } from '../src/server.js';
 
 test('checks for occupied and duplicate ports and accepts available ports', async (t) => {
   const first = createServer().listen(0);
@@ -71,16 +71,38 @@ http.createServer((req, res) => res.end(JSON.stringify({ cwd: process.cwd(), por
         assert.deepEqual(await response.json(), { cwd, port });
       }
     } finally {
-      for (const { child } of servers) {
-        const exited = child.exitCode !== null || child.signalCode !== null;
-        if (!exited) {
-          const done = once(child, 'exit');
-          process.kill(-child.pid, 'SIGTERM');
-          await done;
-        }
-      }
+      await stopServers(servers);
     }
+    await stopServers(servers);
+    await checkPorts(options.basePort, options.currentPort);
   }
+});
+
+test('cleans up a partial launch when the second package manager cannot start', async (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'version-slider-start-failure-'));
+  const current = join(root, 'current');
+  const base = join(root, 'base');
+  const bin = join(root, 'bin');
+  const oldPath = process.env.PATH;
+  t.after(() => {
+    process.env.PATH = oldPath;
+    rmSync(root, { recursive: true, force: true });
+  });
+  for (const cwd of [current, base, bin]) mkdirSync(cwd);
+  for (const [cwd, manager] of [[current, 'npm'], [base, 'yarn']]) {
+    writeFileSync(join(cwd, 'package.json'), JSON.stringify({ dependencies: { react: '*' }, scripts: { dev: 'vite' }, packageManager: `${manager}@1.0.0` }));
+  }
+  writeFileSync(join(bin, 'npm'), `#!${process.execPath}
+const http = require('node:http');
+const port = Number(process.argv[process.argv.indexOf('--port') + 1]);
+http.createServer((req, res) => res.end()).listen(port);
+`, { mode: 0o755 });
+  process.env.PATH = bin;
+
+  const options = parseOptions(['main']);
+  await checkPorts(options.basePort, options.currentPort);
+  await assert.rejects(startServers(current, base, options), /Could not start development servers.*yarn/);
+  await checkPorts(options.basePort, options.currentPort);
 });
 
 test('waits for both HTTP 200 responses and reports timeout or early exit', async (t) => {

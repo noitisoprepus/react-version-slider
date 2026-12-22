@@ -32,14 +32,37 @@ export function installDependencies(cwd, signal) {
 }
 
 function signalServer(child, signal) {
-  if (!child.pid) return;
+  if (!child.pid) return false;
 
   try {
-    if (process.platform === 'win32') child.kill(signal);
-    else process.kill(-child.pid, signal);
+    if (process.platform === 'win32') return child.kill(signal);
+    return process.kill(-child.pid, signal);
   } catch (error) {
     if (error.code !== 'ESRCH') throw error;
+    return false;
   }
+}
+
+async function stopServer(child) {
+  if (!signalServer(child, 'SIGTERM')) return;
+
+  const deadline = Date.now() + 1000;
+  while (signalServer(child, 0) && Date.now() < deadline) await delay(50);
+  signalServer(child, 'SIGKILL');
+
+  if (child.exitCode === null && child.signalCode === null) await once(child, 'exit');
+}
+
+export async function stopServers(servers) {
+  await Promise.all(servers.map(async server => {
+    server.stopPromise ??= stopServer(server.child);
+    try {
+      await server.stopPromise;
+    } catch (error) {
+      delete server.stopPromise;
+      throw error;
+    }
+  }));
 }
 
 export async function startServers(currentDir, baseDir, { currentPort, basePort }) {
@@ -63,7 +86,7 @@ export async function startServers(currentDir, baseDir, { currentPort, basePort 
     }
     return servers;
   } catch (error) {
-    for (const { child } of servers) signalServer(child, 'SIGTERM');
+    await stopServers(servers);
     throw new Error(`Could not start development servers: ${error.message}`, { cause: error });
   }
 }

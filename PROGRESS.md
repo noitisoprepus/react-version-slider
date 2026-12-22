@@ -50,7 +50,8 @@ Use the user's React project at `/mnt/2c7b60ed-34d4-4abb-9402-1afec55c8962/Devel
   - Added server launch using independently detected commands and environments. All seventeen tests passed, including two fixture servers on default and dynamic custom ports. Next, implement HTTP readiness.
 - [x] Wait for HTTP 200 from both servers. **Verify** delayed readiness succeeds, and a failed or non-ready server reports an error according to the agreed timeout behavior.
   - Added bounded HTTP polling, requiring HTTP 200 from each root URL and reporting exit or timeout details. All eighteen tests passed, including delayed readiness and HTTP 503 timeout. Next, shut down both server process trees.
-- [ ] Stop the two server processes and their child processes. **Verify** previously bound ports are released on repeated shutdown and after a partial startup failure.
+- [x] Stop the two server processes and their child processes. **Verify** previously bound ports are released on repeated shutdown and after a partial startup failure.
+  - Added idempotent POSIX process-group termination, including forced termination after a grace period and cleanup after failed partial launch. All nineteen tests passed; repeated shutdown and startup failure released the ports. Next, host the comparison page.
 
 ## Comparison UI (`src/comparison/`)
 
