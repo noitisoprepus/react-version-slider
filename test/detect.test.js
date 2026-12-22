@@ -46,6 +46,25 @@ test('detects Vite development scripts and passes the requested port', (t) => {
   assert.throws(() => detectStartCommand(cwd, 3001), /No supported React development script/);
 });
 
+test('detects CRA development scripts and configures PORT without opening an extra browser', (t) => {
+  const cwd = mkdtempSync(join(tmpdir(), 'version-slider-detect-test-'));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  const pkgFile = join(cwd, 'package.json');
+
+  for (const manager of ['npm', 'yarn', 'pnpm']) {
+    writeFileSync(pkgFile, JSON.stringify({
+      dependencies: { react: '*', 'react-scripts': '*' },
+      scripts: { start: 'react-scripts start', build: 'react-scripts build' },
+      packageManager: `${manager}@1.0.0`,
+    }));
+    assert.deepEqual(detectStartCommand(cwd, 3000), {
+      command: manager,
+      args: ['run', 'start'],
+      env: { PORT: '3000', BROWSER: 'none' },
+    });
+  }
+});
+
 test('detects npm, yarn and pnpm by packageManager or lockfile', (t) => {
   const cwd = mkdtempSync(join(tmpdir(), 'version-slider-detect-test-'));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));

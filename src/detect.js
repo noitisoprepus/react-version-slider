@@ -44,16 +44,26 @@ export function detectPackageManager(cwd, pkg) {
 export function detectStartCommand(cwd, port) {
   const pkg = readReactPackage(cwd);
   const command = detectPackageManager(cwd, pkg);
-  const script = ['dev', 'start'].find(name =>
+  const scripts = ['dev', 'start'];
+  const vite = scripts.find(name =>
     /^vite(?:\s+(?:dev|serve))?(?:\s+--.*)?$/.test(pkg.scripts?.[name]?.trim() || ''));
+  const cra = scripts.find(name =>
+    /^react-scripts\s+start(?:\s|$)/.test(pkg.scripts?.[name]?.trim() || ''));
+  const script = vite || cra;
 
   if (!script) {
     throw new Error(`No supported React development script found in ${cwd}.`);
   }
 
   const args = ['run', script];
-  if (command === 'npm') args.push('--');
-  args.push('--port', String(port), '--strictPort');
+  const env = {};
+  if (vite) {
+    if (command === 'npm') args.push('--');
+    args.push('--port', String(port), '--strictPort');
+  } else {
+    env.PORT = String(port);
+    env.BROWSER = 'none';
+  }
 
-  return { command, args, env: {} };
+  return { command, args, env };
 }

@@ -33,7 +33,8 @@ Each checkbox represents one independently testable commit. Complete steps in or
   - Added package-manager detection using explicit metadata, lockfiles, and an npm default. Conflicting lockfiles and unsupported managers report errors. All nine tests passed. Next, detect the Vite start command.
 - [x] Detect the Vite React start script and port invocation. **Verify** common Vite package scripts resolve to the requested dev server command.
   - Detects direct Vite development scripts and forwards port and strict-port arguments for npm, yarn, and pnpm. All ten tests passed. Next, detect CRA start commands.
-- [ ] Detect the Create React App start script and port invocation. **Verify** a CRA fixture resolves to the correct script and requested port.
+- [x] Detect the Create React App start script and port invocation. **Verify** a CRA fixture resolves to the correct script and requested port.
+  - Added CRA script detection, using `PORT` and `BROWSER=none` for the development process. All eleven tests passed. Next, detect Next.js development commands.
 - [ ] Detect the Next.js dev script and port invocation within the agreed basic support scope. **Verify** a Next.js fixture selects the correct command and port.
 - [ ] Prepare both checkouts to run using the agreed dependency and environment setup. **Verify** a fresh base worktree and the current checkout are runnable, including different dependency versions.
 
