@@ -13,7 +13,8 @@ Each checkbox represents one independently testable commit. Complete steps in or
 
 - [x] Scaffold the npm package with `package.json`, a bin entry and an executable `bin/cli.js`. Keep dependencies minimal. **Verify** `npm pack --dry-run` includes the CLI and the local executable can be invoked.
   - Added npm metadata, an explicit package file list, and the executable CLI. Direct invocation and `npm pack --dry-run` passed. Next, parse CLI arguments.
-- [ ] Parse the required base ref and `--base-port`, `--current-port`, `--no-open`. **Verify** defaults (5174 base, 5173 current), custom ports, browser-open flag, and clear failures for missing ref or invalid arguments.
+- [x] Parse the required base ref and `--base-port`, `--current-port`, `--no-open`. **Verify** defaults (5174 base, 5173 current), custom ports, browser-open flag, and clear failures for missing ref or invalid arguments.
+  - Added argument parsing and usage errors using Node.js's built-in parser. All four CLI tests passed with approved access (the sandbox denied subprocess execution). Next, validate the Git repository and base ref.
 
 ## Git worktree (`src/git.js`)
 
