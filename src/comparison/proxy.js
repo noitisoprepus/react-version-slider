@@ -14,10 +14,18 @@ const scripts = new Map([
 ]);
 const decompress = { br: brotliDecompressSync, gzip: gunzipSync, deflate: inflateSync };
 
+export function validRequest(req, hostname) {
+  const host = `${hostname}:${req.socket.localPort}`;
+  if (req.headers.host !== host) return false;
+  if (!req.headers.upgrade && ['GET', 'HEAD'].includes(req.method)) return true;
+  return req.headers.origin === undefined || req.headers.origin === `http://${host}`;
+}
+
 export async function startProxy(port, parentOrigin, hostname) {
   const script = `<script type="module" src="${injectorPath}?parent=${encodeURIComponent(parentOrigin)}"></script>`;
   const sockets = new Set();
   const server = createServer((req, res) => {
+    if (!validRequest(req, hostname)) return res.writeHead(403).end();
     const scriptPath = req.url.split('?')[0];
     if (scripts.has(scriptPath)) {
       res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-store' }).end(scripts.get(scriptPath));
@@ -76,6 +84,7 @@ export async function startProxy(port, parentOrigin, hostname) {
   });
 
   server.on('upgrade', (req, socket, head) => {
+    if (!validRequest(req, hostname)) return socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
     const upstream = connect(port, '127.0.0.1', () => {
       const headers = [];
       for (let i = 0; i < req.rawHeaders.length; i += 2) headers.push(`${req.rawHeaders[i]}: ${req.rawHeaders[i + 1]}`);

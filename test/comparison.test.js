@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createServer } from 'node:http';
+import { createServer, request } from 'node:http';
 import { once } from 'node:events';
 import { createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
@@ -86,4 +86,35 @@ test('forwards a WebSocket upgrade to the app without intercepting its messages'
   const closed = once(ws, 'close');
   await comparison.close();
   await closed;
+});
+
+test('checks comparison and proxy hosts and rejects foreign writes and upgrades', async t => {
+  const app = createServer((req, res) => res.end()).listen(0, '127.0.0.1');
+  await once(app, 'listening');
+  const port = app.address().port;
+  const comparison = await startComparison({ basePort: port, currentPort: port });
+  t.after(async () => {
+    await comparison.close();
+    app.close();
+  });
+  const html = await (await fetch(comparison.url)).text();
+  const base = html.match(/id="base"[^>]*src="([^"]+)"/)[1];
+
+  async function status(url, headers) {
+    const req = request(url, { headers });
+    req.end();
+    const [response] = await once(req, 'response');
+    response.resume();
+    return response.statusCode;
+  }
+
+  for (const url of [comparison.url, base]) {
+    const origin = 'http://unrelated.example';
+    assert.equal(await status(url, { host: 'unrelated.example' }), 403);
+    assert.equal((await fetch(url, { method: 'POST', headers: { origin } })).status, 403);
+    assert.equal((await fetch(url, { method: 'POST', headers: { origin: new URL(url).origin } })).status, 200);
+  }
+  const upgrade = { connection: 'Upgrade', upgrade: 'websocket' };
+  assert.equal(await status(base, { ...upgrade, origin: 'http://unrelated.example' }), 403);
+  assert.equal(await status(base, { ...upgrade, host: 'unrelated.example' }), 403);
 });

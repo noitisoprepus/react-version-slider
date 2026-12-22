@@ -2,7 +2,7 @@ import { createServer } from 'node:http';
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { readFileSync } from 'node:fs';
-import { startProxy } from './proxy.js';
+import { startProxy, validRequest } from './proxy.js';
 
 export async function startComparison({ basePort, currentPort }) {
   const template = readFileSync(new URL('./index.html', import.meta.url), 'utf8');
@@ -12,7 +12,9 @@ export async function startComparison({ basePort, currentPort }) {
     ['/bridge.js', readFileSync(new URL('../sync/bridge.js', import.meta.url))],
   ]);
 
+  const domain = `${randomUUID()}.localhost`;
   const server = createServer((req, res) => {
+    if (!validRequest(req, `slider.${domain}`)) return res.writeHead(403).end();
     if (scripts.has(req.url)) {
       res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8' }).end(scripts.get(req.url));
       return;
@@ -26,7 +28,6 @@ export async function startComparison({ basePort, currentPort }) {
 
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
-  const domain = `${randomUUID()}.localhost`;
   const url = `http://slider.${domain}:${server.address().port}/`;
   const proxies = [];
   let closed;
