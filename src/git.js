@@ -43,6 +43,10 @@ export function createWorktree(cwd, baseRef) {
   }
 }
 
+export function getAppRelativePath(cwd) {
+  return git(cwd, ['rev-parse', '--show-prefix']);
+}
+
 export function removeWorktree(cwd, path) {
   if (!createdWorktrees.has(path)) return;
 

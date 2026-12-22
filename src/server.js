@@ -18,17 +18,25 @@ export async function checkPorts(basePort, currentPort) {
   }
 }
 
-export function installDependencies(cwd, signal) {
+export async function installDependencies(cwd, signal) {
   const { command, args } = detectInstallCommand(cwd);
+  signal?.throwIfAborted();
+  const child = spawn(command, args, { cwd, stdio: 'inherit', detached: process.platform !== 'win32' });
+  let stopping;
+  const abort = () => {
+    stopping = stopServer(child);
+    stopping.catch(() => {});
+  };
+  signal?.addEventListener('abort', abort, { once: true });
 
-  return new Promise((resolve, reject) => {
-    const child = spawn(command, args, { cwd, stdio: 'inherit', signal });
-    child.once('error', reject);
-    child.once('close', (code, exitSignal) => {
-      if (code === 0) resolve();
-      else reject(new Error(`${command} ${args.join(' ')} failed in ${cwd} (${exitSignal || code}).`));
-    });
-  });
+  try {
+    const [code, exitSignal] = await once(child, 'close');
+    await stopping;
+    signal?.throwIfAborted();
+    if (code !== 0) throw new Error(`${command} ${args.join(' ')} failed in ${cwd} (${exitSignal || code}).`);
+  } finally {
+    signal?.removeEventListener('abort', abort);
+  }
 }
 
 function signalServer(child, signal) {

@@ -1,7 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { parseOptions } from '../src/index.js';
+import { checkPorts } from '../src/server.js';
 
 test('reads the base ref and default options', () => {
   assert.deepEqual(parseOptions(['main']), {
@@ -36,5 +43,85 @@ test('CLI invocation reports errors with usage and a failing exit code', () => {
   assert.equal(result.status, 1);
   assert.match(result.stderr, /base branch, ref, or tag is required/);
   assert.match(result.stderr, /Usage:/);
-  assert.equal(spawnSync(process.execPath, ['bin/cli.js', 'v1.2.0']).status, 0);
+  const nonRepo = spawnSync(process.execPath, [fileURLToPath(new URL('../bin/cli.js', import.meta.url)), 'main'], { cwd: tmpdir(), encoding: 'utf8' });
+  assert.equal(nonRepo.status, 1);
+  assert.match(nonRepo.stderr, /not a Git working tree/);
+});
+
+test('CLI starts both versions of a dirty checkout and hosts the comparison', async (t) => {
+  const cwd = mkdtempSync(join(tmpdir(), 'version-slider-cli-test-'));
+  const env = { ...process.env, npm_config_offline: 'true', npm_config_audit: 'false', npm_config_fund: 'false', npm_config_cache: join(cwd, '.npm-cache') };
+  const git = (...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
+  let child;
+  t.after(async () => {
+    if (child?.exitCode === null && child.signalCode === null) {
+      const exited = once(child, 'exit');
+      child.kill('SIGTERM');
+      await exited;
+    }
+    rmSync(cwd, { recursive: true, force: true });
+  });
+
+  git('init', '-q', '-b', 'main');
+  for (const name of ['react', 'vite']) {
+    const dir = join(cwd, `fixture-${name}`);
+    mkdirSync(dir);
+    const pkg = { name, version: '1.0.0' };
+    if (name === 'vite') pkg.bin = { vite: 'index.cjs' };
+    writeFileSync(join(dir, 'package.json'), JSON.stringify(pkg));
+  }
+  writeFileSync(join(cwd, 'fixture-vite', 'index.cjs'), `#!/usr/bin/env node
+const http = require('node:http');
+const fs = require('node:fs');
+const port = Number(process.argv[process.argv.indexOf('--port') + 1]);
+http.createServer((req, res) => res.writeHead(200, {'Content-Type':'text/html'}).end('<html><head></head><body>' + fs.readFileSync('app.txt', 'utf8') + '</body></html>')).listen(port);
+`, { mode: 0o755 });
+  writeFileSync(join(cwd, 'package.json'), JSON.stringify({ name: 'fixture', scripts: { dev: 'vite' }, dependencies: { react: 'file:./fixture-react' }, devDependencies: { vite: 'file:./fixture-vite' } }));
+  writeFileSync(join(cwd, '.gitignore'), 'node_modules/\n.npm-cache/\n');
+  writeFileSync(join(cwd, 'app.txt'), 'base content');
+  execFileSync('npm', ['install', '--package-lock-only', '--ignore-scripts'], { cwd, env });
+  git('add', '.');
+  git('-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '-q', '-m', 'Base');
+  writeFileSync(join(cwd, 'app.txt'), 'current content');
+  writeFileSync(join(cwd, 'untracked.txt'), 'keep');
+  const status = git('status', '--porcelain');
+  const worktrees = git('worktree', 'list', '--porcelain');
+
+  const sockets = [createServer().listen(0), createServer().listen(0)];
+  await Promise.all(sockets.map(socket => once(socket, 'listening')));
+  const [currentPort, basePort] = sockets.map(socket => socket.address().port);
+  await Promise.all(sockets.map(socket => new Promise(resolve => socket.close(resolve))));
+  child = spawn(process.execPath, [fileURLToPath(new URL('../bin/cli.js', import.meta.url)), 'main', '--current-port', String(currentPort), '--base-port', String(basePort), '--no-open'], { cwd, env });
+
+  const url = await new Promise((resolve, reject) => {
+    let output = '';
+    let errors = '';
+    const timer = setTimeout(() => reject(new Error(`CLI did not start: ${output}\n${errors}`)), 15000);
+    child.stdout.on('data', chunk => {
+      output += chunk;
+      const match = output.match(/Comparison URL: (http:\/\/[^\s]+)/);
+      if (match) {
+        clearTimeout(timer);
+        resolve(match[1]);
+      }
+    });
+    child.stderr.on('data', chunk => { errors += chunk; });
+    child.once('error', error => { clearTimeout(timer); reject(error); });
+    child.once('exit', code => { clearTimeout(timer); reject(new Error(`CLI exited ${code}: ${errors}`)); });
+  });
+
+  const html = await (await fetch(url)).text();
+  for (const [id, port, content] of [['current', currentPort, 'current content'], ['base', basePort, 'base content']]) {
+    assert.match(await (await fetch(`http://localhost:${port}/`)).text(), new RegExp(content));
+    const frame = html.match(new RegExp(`id="${id}"[^>]*src="([^"]+)"`))[1];
+    const body = await (await fetch(frame)).text();
+    assert.match(body, new RegExp(content));
+    assert.match(body, /__react-version-slider__\/injector.js/);
+  }
+  assert.equal(git('status', '--porcelain'), status);
+  const exited = once(child, 'exit');
+  child.kill('SIGTERM');
+  assert.deepEqual(await exited, [143, null]);
+  assert.equal(git('worktree', 'list', '--porcelain'), worktrees);
+  await checkPorts(basePort, currentPort);
 });
