@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createWorktree, removeWorktree, resolveBaseRef } from '../src/git.js';
+import { copyIgnoredEnvFiles, createWorktree, removeWorktree, resolveBaseRef } from '../src/git.js';
 
 test('resolves local branches, remote refs and tags and rejects invalid repositories or refs', (t) => {
   const cwd = mkdtempSync(join(tmpdir(), 'version-slider-git-test-'));
@@ -75,4 +75,29 @@ test('removes only its own temporary worktree, including generated files, and ca
   assert.equal(git('worktree', 'list', '--porcelain'), before);
   assert.equal(git('status', '--porcelain'), status);
   assert.equal(readFileSync(join(cwd, 'original.txt'), 'utf8'), 'keep');
+});
+
+test('copies only ignored app environment files without overwriting existing base files', (t) => {
+  const cwd = mkdtempSync(join(tmpdir(), 'version-slider-git-test-'));
+  const base = mkdtempSync(join(tmpdir(), 'version-slider-env-test-'));
+  t.after(() => {
+    rmSync(cwd, { recursive: true, force: true });
+    rmSync(base, { recursive: true, force: true });
+  });
+  const git = (...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
+  git('init', '-q', '-b', 'main');
+  writeFileSync(join(cwd, '.gitignore'), '.env\n.env.local\n.env.tracked\n');
+  writeFileSync(join(cwd, '.env'), 'current');
+  writeFileSync(join(cwd, '.env.local'), 'local');
+  writeFileSync(join(cwd, '.env.tracked'), 'tracked');
+  writeFileSync(join(cwd, '.env.other'), 'not ignored');
+  git('add', '-f', '.env.tracked');
+  writeFileSync(join(base, '.env'), 'base');
+
+  copyIgnoredEnvFiles(cwd, base);
+
+  assert.equal(readFileSync(join(base, '.env'), 'utf8'), 'base');
+  assert.equal(readFileSync(join(base, '.env.local'), 'utf8'), 'local');
+  assert.equal(existsSync(join(base, '.env.tracked')), false);
+  assert.equal(existsSync(join(base, '.env.other')), false);
 });

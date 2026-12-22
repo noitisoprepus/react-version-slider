@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { constants, copyFileSync, lstatSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -48,4 +48,19 @@ export function removeWorktree(cwd, path) {
 
   git(cwd, ['worktree', 'remove', '--force', path]);
   createdWorktrees.delete(path);
+}
+
+export function copyIgnoredEnvFiles(cwd, baseDir) {
+  const files = git(cwd, ['ls-files', '--others', '--ignored', '--exclude-standard', '-z', '--', '.env', '.env.*'])
+    .split('\0').filter(file => /^\.env(?:\.[^/]+)?$/.test(file));
+
+  for (const file of files) {
+    const source = join(cwd, file);
+    if (!lstatSync(source).isFile()) continue;
+    try {
+      copyFileSync(source, join(baseDir, file), constants.COPYFILE_EXCL);
+    } catch (error) {
+      if (error.code !== 'EEXIST') throw error;
+    }
+  }
 }

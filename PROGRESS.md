@@ -37,7 +37,8 @@ Each checkbox represents one independently testable commit. Complete steps in or
   - Added CRA script detection, using `PORT` and `BROWSER=none` for the development process. All eleven tests passed. Next, detect Next.js development commands.
 - [x] Detect the Next.js dev script and port invocation within the agreed basic support scope. **Verify** a Next.js fixture selects the correct command and port.
   - Added direct `next dev` command detection for npm, yarn and pnpm, passing the specified port. All twelve tests passed. Next, prepare both checkouts and their dependencies.
-- [ ] Prepare both checkouts to run using the agreed dependency and environment setup. **Verify** a fresh base worktree and the current checkout are runnable, including different dependency versions.
+- [x] Prepare both checkouts to run using the agreed dependency and environment setup. **Verify** a fresh base worktree and the current checkout are runnable, including different dependency versions.
+  - Added locked installs for the base and when the current checkout lacks dependencies, and copied ignored app-level environment files without overwriting base files. All fifteen tests passed, including offline npm installs of different local dependency versions in real checkouts. Next, check port availability.
 
 ## Server management (`src/server.js`)
 

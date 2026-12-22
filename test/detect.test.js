@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { detectPackageManager, detectStartCommand, readReactPackage } from '../src/detect.js';
+import { detectInstallCommand, detectPackageManager, detectStartCommand, readReactPackage } from '../src/detect.js';
 
 test('recognizes React package metadata and rejects missing, malformed and non-React packages', (t) => {
   const cwd = mkdtempSync(join(tmpdir(), 'version-slider-detect-test-'));
@@ -103,4 +103,21 @@ test('detects npm, yarn and pnpm by packageManager or lockfile', (t) => {
   assert.throws(() => detectPackageManager(cwd, {}), /Conflicting package manager lockfiles/);
   assert.equal(detectPackageManager(cwd, { packageManager: 'yarn@4.0.0' }), 'yarn');
   assert.throws(() => detectPackageManager(cwd, { packageManager: 'bun@1.0.0' }), /Unsupported package manager/);
+});
+
+test('uses locked dependency installation commands when a lockfile exists', (t) => {
+  const cwd = mkdtempSync(join(tmpdir(), 'version-slider-detect-test-'));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+
+  for (const [manager, lockfile, args] of [
+    ['npm', 'package-lock.json', ['ci']],
+    ['yarn', 'yarn.lock', ['install', '--frozen-lockfile']],
+    ['pnpm', 'pnpm-lock.yaml', ['install', '--frozen-lockfile']],
+  ]) {
+    writeFileSync(join(cwd, 'package.json'), JSON.stringify({ dependencies: { react: '*' }, packageManager: `${manager}@1.0.0` }));
+    assert.deepEqual(detectInstallCommand(cwd), { command: manager, args: ['install'] });
+    writeFileSync(join(cwd, lockfile), '');
+    assert.deepEqual(detectInstallCommand(cwd), { command: manager, args });
+    rmSync(join(cwd, lockfile));
+  }
 });

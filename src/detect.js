@@ -1,6 +1,12 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+const lockfiles = {
+  npm: ['package-lock.json', 'npm-shrinkwrap.json'],
+  yarn: ['yarn.lock'],
+  pnpm: ['pnpm-lock.yaml'],
+};
+
 export function readReactPackage(cwd) {
   let pkg;
   try {
@@ -17,12 +23,6 @@ export function readReactPackage(cwd) {
 }
 
 export function detectPackageManager(cwd, pkg) {
-  const lockfiles = {
-    npm: ['package-lock.json', 'npm-shrinkwrap.json'],
-    yarn: ['yarn.lock'],
-    pnpm: ['pnpm-lock.yaml'],
-  };
-
   if (pkg.packageManager) {
     const manager = pkg.packageManager.split('@')[0];
     if (!Object.hasOwn(lockfiles, manager)) {
@@ -39,6 +39,19 @@ export function detectPackageManager(cwd, pkg) {
   }
 
   return managers[0] || 'npm';
+}
+
+export function detectInstallCommand(cwd) {
+  const command = detectPackageManager(cwd, readReactPackage(cwd));
+  const hasLockfile = lockfiles[command].some(file => existsSync(join(cwd, file)));
+  const args = ['install'];
+
+  if (hasLockfile) {
+    if (command === 'npm') args[0] = 'ci';
+    else args.push('--frozen-lockfile');
+  }
+
+  return { command, args };
 }
 
 export function detectStartCommand(cwd, port) {

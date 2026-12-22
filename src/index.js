@@ -1,4 +1,8 @@
 import { parseArgs } from 'node:util';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { copyIgnoredEnvFiles } from './git.js';
+import { installDependencies } from './server.js';
 
 export function parseOptions(args) {
   const { values, positionals } = parseArgs({
@@ -28,4 +32,12 @@ export function parseOptions(args) {
     currentPort: Number(values['current-port']),
     open: !values['no-open'],
   };
+}
+
+export async function prepareCheckouts(currentDir, baseDir, signal) {
+  copyIgnoredEnvFiles(currentDir, baseDir);
+
+  const installed = ['node_modules/react', '.pnp.cjs', '.pnp.js'].some(path => existsSync(join(currentDir, path)));
+  if (!installed) await installDependencies(currentDir, signal);
+  await installDependencies(baseDir, signal);
 }
