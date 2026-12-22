@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 export function readReactPackage(cwd) {
@@ -14,4 +14,29 @@ export function readReactPackage(cwd) {
   }
 
   return pkg;
+}
+
+export function detectPackageManager(cwd, pkg) {
+  const lockfiles = {
+    npm: ['package-lock.json', 'npm-shrinkwrap.json'],
+    yarn: ['yarn.lock'],
+    pnpm: ['pnpm-lock.yaml'],
+  };
+
+  if (pkg.packageManager) {
+    const manager = pkg.packageManager.split('@')[0];
+    if (!Object.hasOwn(lockfiles, manager)) {
+      throw new Error(`Unsupported package manager: ${pkg.packageManager}`);
+    }
+    return manager;
+  }
+
+  const managers = Object.keys(lockfiles).filter(manager =>
+    lockfiles[manager].some(file => existsSync(join(cwd, file))));
+
+  if (managers.length > 1) {
+    throw new Error(`Conflicting package manager lockfiles in ${cwd}; specify packageManager in package.json.`);
+  }
+
+  return managers[0] || 'npm';
 }

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { readReactPackage } from '../src/detect.js';
+import { detectPackageManager, readReactPackage } from '../src/detect.js';
 
 test('recognizes React package metadata and rejects missing, malformed and non-React packages', (t) => {
   const cwd = mkdtempSync(join(tmpdir(), 'version-slider-detect-test-'));
@@ -21,4 +21,25 @@ test('recognizes React package metadata and rejects missing, malformed and non-R
     writeFileSync(pkgFile, JSON.stringify(pkg));
     assert.deepEqual(readReactPackage(cwd), pkg);
   }
+});
+
+test('detects npm, yarn and pnpm by packageManager or lockfile', (t) => {
+  const cwd = mkdtempSync(join(tmpdir(), 'version-slider-detect-test-'));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+
+  assert.equal(detectPackageManager(cwd, {}), 'npm');
+  for (const [manager, lockfile] of Object.entries({ npm: 'package-lock.json', yarn: 'yarn.lock', pnpm: 'pnpm-lock.yaml' })) {
+    assert.equal(detectPackageManager(cwd, { packageManager: `${manager}@1.0.0` }), manager);
+    writeFileSync(join(cwd, lockfile), '');
+    assert.equal(detectPackageManager(cwd, {}), manager);
+    rmSync(join(cwd, lockfile));
+  }
+
+  writeFileSync(join(cwd, 'npm-shrinkwrap.json'), '');
+  writeFileSync(join(cwd, 'package-lock.json'), '');
+  assert.equal(detectPackageManager(cwd, {}), 'npm');
+  writeFileSync(join(cwd, 'yarn.lock'), '');
+  assert.throws(() => detectPackageManager(cwd, {}), /Conflicting package manager lockfiles/);
+  assert.equal(detectPackageManager(cwd, { packageManager: 'yarn@4.0.0' }), 'yarn');
+  assert.throws(() => detectPackageManager(cwd, { packageManager: 'bun@1.0.0' }), /Unsupported package manager/);
 });
