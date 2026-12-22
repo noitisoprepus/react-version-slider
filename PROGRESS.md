@@ -46,7 +46,8 @@ Use the user's React project at `/mnt/2c7b60ed-34d4-4abb-9402-1afec55c8962/Devel
 
 - [x] Check requested ports for availability. **Verify** a listening socket and duplicate app ports produce clear errors and free ports are accepted.
   - Added checks for duplicate and occupied ports using temporary listening sockets. All sixteen tests passed after retrying a timed-out permission review. Next, launch both dev servers.
-- [ ] Launch the two dev servers in their respective directories using the detected package managers and scripts. **Verify** fixture servers confirm their working directories and default/custom ports.
+- [x] Launch the two dev servers in their respective directories using the detected package managers and scripts. **Verify** fixture servers confirm their working directories and default/custom ports.
+  - Added server launch using independently detected commands and environments. All seventeen tests passed, including two fixture servers on default and dynamic custom ports. Next, implement HTTP readiness.
 - [ ] Wait for HTTP 200 from both servers. **Verify** delayed readiness succeeds, and a failed or non-ready server reports an error according to the agreed timeout behavior.
 - [ ] Stop the two server processes and their child processes. **Verify** previously bound ports are released on repeated shutdown and after a partial startup failure.
 

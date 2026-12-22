@@ -6,9 +6,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createServer } from 'node:net';
 import { once } from 'node:events';
+import { setTimeout as delay } from 'node:timers/promises';
 import { createWorktree, removeWorktree } from '../src/git.js';
-import { prepareCheckouts } from '../src/index.js';
-import { checkPorts } from '../src/server.js';
+import { parseOptions, prepareCheckouts } from '../src/index.js';
+import { checkPorts, startServers } from '../src/server.js';
 
 test('checks for occupied and duplicate ports and accepts available ports', async (t) => {
   const first = createServer().listen(0);
@@ -27,6 +28,57 @@ test('checks for occupied and duplicate ports and accepts available ports', asyn
   await assert.rejects(checkPorts(basePort, currentPort), new RegExp(`Port ${currentPort} is unavailable`));
   await new Promise(resolve => second.close(resolve));
   await checkPorts(basePort, currentPort);
+});
+
+test('starts both development scripts in their own app directories with default and custom ports', async (t) => {
+  const current = mkdtempSync(join(tmpdir(), 'version-slider-current-'));
+  const base = mkdtempSync(join(tmpdir(), 'version-slider-base-'));
+  t.after(() => {
+    rmSync(current, { recursive: true, force: true });
+    rmSync(base, { recursive: true, force: true });
+  });
+
+  for (const cwd of [current, base]) {
+    writeFileSync(join(cwd, 'package.json'), JSON.stringify({ name: 'fixture', dependencies: { react: '*' }, scripts: { dev: 'vite' } }));
+    mkdirSync(join(cwd, 'node_modules', '.bin'), { recursive: true });
+    writeFileSync(join(cwd, 'node_modules', '.bin', 'vite'), `#!/usr/bin/env node
+const http = require('node:http');
+const port = Number(process.argv[process.argv.indexOf('--port') + 1]);
+http.createServer((req, res) => res.end(JSON.stringify({ cwd: process.cwd(), port }))).listen(port);
+`, { mode: 0o755 });
+  }
+
+  const customSockets = [createServer().listen(0), createServer().listen(0)];
+  await Promise.all(customSockets.map(socket => once(socket, 'listening')));
+  const customPorts = customSockets.map(socket => socket.address().port);
+  await Promise.all(customSockets.map(socket => new Promise(resolve => socket.close(resolve))));
+
+  for (const options of [parseOptions(['main']), parseOptions(['main', '--current-port', String(customPorts[0]), '--base-port', String(customPorts[1])])]) {
+    await checkPorts(options.basePort, options.currentPort);
+    const servers = await startServers(current, base, options);
+    try {
+      for (const { cwd, port, child } of servers) {
+        let response;
+        for (let attempt = 0; attempt < 100; attempt++) {
+          if (child.exitCode !== null) throw new Error(`Fixture server exited: ${child.exitCode}`);
+          response = await fetch(`http://127.0.0.1:${port}`).catch(() => undefined);
+          if (response) break;
+          await delay(25);
+        }
+        assert.ok(response, `Fixture did not start on ${port}`);
+        assert.deepEqual(await response.json(), { cwd, port });
+      }
+    } finally {
+      for (const { child } of servers) {
+        const exited = child.exitCode !== null || child.signalCode !== null;
+        if (!exited) {
+          const done = once(child, 'exit');
+          process.kill(-child.pid, 'SIGTERM');
+          await done;
+        }
+      }
+    }
+  }
 });
 
 test('prepares the current checkout and fresh base with different local dependency versions', async (t) => {
