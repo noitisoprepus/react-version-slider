@@ -2,9 +2,27 @@
   "name": "react-version-slider",
   "version": "0.1.0",
   "description": "Compare the current React working tree with a Git ref using a visual slider.",
+  "keywords": [
+    "react",
+    "git",
+    "visual-comparison",
+    "before-after",
+    "cli"
+  ],
+  "homepage": "https://github.com/noitisoprepus/react-version-slider#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/noitisoprepus/react-version-slider.git"
+  },
+  "bugs": {
+    "url": "https://github.com/noitisoprepus/react-version-slider/issues"
+  },
   "license": "MIT",
   "engines": { "node": ">=20.3.0" },
   "type": "module",
+  "scripts": {
+    "test": "node --test"
+  },
   "bin": {
     "react-version-slider": "bin/cli.js"
   },
