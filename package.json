@@ -2,6 +2,8 @@
   "name": "react-version-slider",
   "version": "0.1.0",
   "description": "Compare the current React working tree with a Git ref using a visual slider.",
+  "license": "MIT",
+  "engines": { "node": ">=20.3.0" },
   "type": "module",
   "bin": {
     "react-version-slider": "bin/cli.js"
