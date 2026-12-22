@@ -16,7 +16,9 @@ function describe(element) {
     }
   }
 
-  return { selector, tag: element.localName, type: element.type, text };
+  const target = { selector, tag: element.localName, type: element.type, text, name: element.name };
+  if (isCheckbox(element)) target.value = element.value;
+  if (matchingElement(target) === element) return target;
 }
 
 function matchingElement(target) {
@@ -31,6 +33,8 @@ function matchingElement(target) {
 
   const element = matches[0];
   if (matches.length !== 1 || !(element instanceof HTMLElement) || element.localName !== target.tag || element.type !== target.type) return;
+  if (element.name !== target.name || element.matches(':disabled') || element.readOnly) return;
+  if (isCheckbox(element) && element.value !== target.value) return;
   if (target.text !== undefined && element.textContent.trim().replace(/\s+/g, ' ').slice(0, 120) !== target.text) return;
   return element;
 }
@@ -62,7 +66,8 @@ export function syncInteractions(bridge) {
     if (!event.isTrusted || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || !(event.target instanceof Element)) return;
 
     const element = event.target.closest('button, a[href], input, select, textarea, label, summary, [role="button"], [role="link"]') || event.target;
-    if (canMirrorClick(element)) bridge.send('click', describe(element));
+    const target = canMirrorClick(element) && describe(element);
+    if (target) bridge.send('click', target);
   }, true);
 
   bridge.on('click', target => {
@@ -72,7 +77,8 @@ export function syncInteractions(bridge) {
 
   document.addEventListener('input', event => {
     if (event.isTrusted && isTextInput(event.target)) {
-      bridge.send('text', { target: describe(event.target), value: event.target.value });
+      const target = describe(event.target);
+      if (target) bridge.send('text', { target, value: event.target.value });
     }
   }, true);
 
@@ -87,9 +93,11 @@ export function syncInteractions(bridge) {
 
   document.addEventListener('change', event => {
     const element = event.target;
-    if (!event.isTrusted) return;
-    if (isCheckbox(element)) bridge.send('control', { target: describe(element), checked: element.checked });
-    else if (element instanceof HTMLSelectElement) bridge.send('control', { target: describe(element), values: selectedValues(element) });
+    if (!event.isTrusted || !(isCheckbox(element) || element instanceof HTMLSelectElement)) return;
+    const target = describe(element);
+    if (!target) return;
+    if (isCheckbox(element)) bridge.send('control', { target, checked: element.checked });
+    else bridge.send('control', { target, values: selectedValues(element) });
   }, true);
 
   bridge.on('control', message => {
@@ -102,7 +110,7 @@ export function syncInteractions(bridge) {
     if (!(element instanceof HTMLSelectElement) || !Array.isArray(message.values)) return;
     const values = new Set(message.values);
     const options = Array.from(element.options);
-    if ([...values].some(value => !options.some(option => option.value === value))) return;
+    if ([...values].some(value => options.filter(option => option.value === value).length !== 1)) return;
     if (JSON.stringify(selectedValues(element)) === JSON.stringify(message.values)) return;
 
     if (element.multiple) {
