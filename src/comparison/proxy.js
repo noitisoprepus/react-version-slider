@@ -29,7 +29,7 @@ export async function startProxy(port, parentOrigin) {
       else res.writeHead(502, { 'Content-Type': 'text/plain' }).end(`Development server error: ${error.message}`);
     };
     const upstream = request({
-      hostname: 'localhost',
+      hostname: '127.0.0.1',
       port,
       method: req.method,
       path: req.url,
@@ -76,7 +76,7 @@ export async function startProxy(port, parentOrigin) {
   });
 
   server.on('upgrade', (req, socket, head) => {
-    const upstream = connect(port, 'localhost', () => {
+    const upstream = connect(port, '127.0.0.1', () => {
       const headers = [];
       for (let i = 0; i < req.rawHeaders.length; i += 2) headers.push(`${req.rawHeaders[i]}: ${req.rawHeaders[i + 1]}`);
       upstream.write(`${req.method} ${req.url} HTTP/${req.httpVersion}\r\n${headers.join('\r\n')}\r\n\r\n`);

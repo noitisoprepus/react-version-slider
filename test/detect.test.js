@@ -38,7 +38,7 @@ test('detects Vite development scripts and passes the requested port', (t) => {
       scripts: { [script]: body },
       packageManager: `${manager}@1.0.0`,
     }));
-    const args = ['run', script, ...(manager === 'npm' ? ['--'] : []), '--port', '3001', '--strictPort'];
+    const args = ['run', script, ...(manager === 'npm' ? ['--'] : []), '--port', '3001', '--host', '127.0.0.1', '--strictPort'];
     assert.deepEqual(detectStartCommand(cwd, 3001), { command: manager, args, env: {} });
   }
 
@@ -60,7 +60,7 @@ test('detects CRA development scripts and configures PORT without opening an ext
     assert.deepEqual(detectStartCommand(cwd, 3000), {
       command: manager,
       args: ['run', 'start'],
-      env: { PORT: '3000', BROWSER: 'none' },
+      env: { HOST: '127.0.0.1', PORT: '3000', BROWSER: 'none' },
     });
   }
 });
@@ -76,7 +76,7 @@ test('detects Next.js development commands and rejects production-only scripts',
       scripts: { dev: 'next dev --turbopack', start: 'next start' },
       packageManager: `${manager}@1.0.0`,
     }));
-    const args = ['run', 'dev', ...(manager === 'npm' ? ['--'] : []), '--port', '5174'];
+    const args = ['run', 'dev', ...(manager === 'npm' ? ['--'] : []), '--port', '5174', '--hostname', '127.0.0.1'];
     assert.deepEqual(detectStartCommand(cwd, 5174), { command: manager, args, env: {} });
   }
 

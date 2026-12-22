@@ -74,9 +74,10 @@ export function detectStartCommand(cwd, port) {
   const env = {};
   if (vite || !cra) {
     if (command === 'npm') args.push('--');
-    args.push('--port', String(port));
+    args.push('--port', String(port), vite ? '--host' : '--hostname', '127.0.0.1');
     if (vite) args.push('--strictPort');
   } else {
+    env.HOST = '127.0.0.1';
     env.PORT = String(port);
     env.BROWSER = 'none';
   }

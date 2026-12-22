@@ -13,7 +13,7 @@ export async function checkPorts(basePort, currentPort) {
     await new Promise((resolve, reject) => {
       const server = createServer();
       server.once('error', error => reject(new Error(`Port ${port} is unavailable: ${error.message}`, { cause: error })));
-      server.listen(port, () => server.close(error => error ? reject(error) : resolve()));
+      server.listen(port, '127.0.0.1', () => server.close(error => error ? reject(error) : resolve()));
     });
   }
 }
@@ -120,7 +120,7 @@ export async function waitForServers(servers, { timeoutMs = 120_000, signal } = 
     await Promise.all(Array.from(pending.keys(), async server => {
       const timeout = AbortSignal.timeout(Math.min(1000, remaining));
       try {
-        const response = await fetch(`http://localhost:${server.port}/`, {
+        const response = await fetch(`http://127.0.0.1:${server.port}/`, {
           redirect: 'manual',
           signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
         });
