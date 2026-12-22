@@ -1,53 +1,49 @@
 # react-version-slider
 
-Compare your current React working tree with a Git branch, remote-tracking ref, or tag. A draggable vertical divider reveals both versions in the same viewport, with synchronized navigation, scrolling, and common interactions. The current app keeps its normal development-server hot reload behavior.
+Compare a React app in your working tree with a Git branch, ref, or tag. A draggable divider shows both versions side by side, with synchronized routes, scrolling, and common interactions.
+
+Use it to review a redesign before committing your changes: compare your current working tree with the release branch and move through the same pages and interactions in both versions.
+
+## Requirements
+
+- Git and Node.js
+- A React app with a supported Vite, Create React App, or Next.js `dev` or `start` script
 
 ## Usage
 
-Run from a React app directory in a Git repository. With the package available through npm:
+Run from your React app's directory:
 
 ```bash
+# Compare your current local changes with the main branch
 npx react-version-slider main
+```
+
+The comparison opens in your browser. Drag the divider to compare versions. Press Ctrl+C in the terminal to stop the servers and clean up the temporary worktree.
+
+```bash
+# Compare origin/main using custom app ports
 npx react-version-slider origin/main --base-port 3000 --current-port 3001
+
+# Compare with a tag without opening a browser
 npx react-version-slider v1.2.0 --no-open
 ```
 
-To run a local checkout of this package:
+Options:
 
-```bash
-node /path/to/react-version-slider/bin/cli.js main --no-open
-```
+- `--base-port <number>` sets the base app port (default `5174`).
+- `--current-port <number>` sets the current app port (default `5173`).
+- `--no-open` prints the comparison URL without opening a browser.
 
-The comparison URL is printed in the terminal and opened automatically by default. Drag the divider horizontally or focus it and use the arrow, Home, and End keys. Press Ctrl+C to stop both app servers and remove the temporary base worktree.
+The base ref must contain the app at the same relative path. The tool creates a temporary Git worktree, installs dependencies as needed, and copies ignored `.env` files from the current app directory into the base worktree without overwriting existing files. Only compare refs you trust, since dependency installation can run package scripts and environment files may contain secrets.
 
-## CLI options
+## Limitations
 
-| Argument or option | Description | Default |
-| --- | --- | --- |
-| `<base-branch>` | Required Git branch, ref, or tag | |
-| `--base-port <number>` | Base app server port | `5174` |
-| `--current-port <number>` | Current app server port | `5173` |
-| `--no-open` | Skip automatic browser launch | Browser opens |
+Routes and document scrolling synchronize. Common clicks and simple form inputs synchronize when a unique matching element is found; unsupported or ambiguous interactions are skipped. Mirrored clicks may run actions in both app instances. Frame restrictions, strict CSP, or development-origin checks can prevent the comparison from working without app configuration changes.
 
-The comparison page and its two injection proxies use additional automatically selected loopback ports. The configured app ports must be available.
+## Contributing
 
-## Supported setups
+Contributions are welcome. Open an issue or pull request with a clear description of the change. This project is licensed under the MIT License.
 
-- Git, Node.js, and the app's package manager (npm, yarn, or pnpm) must be installed and available on `PATH`.
-- Run in a directory with a React `package.json` and a supported direct `dev` or `start` script.
-- Vite + React (`vite`), Create React App (`react-scripts start`), and Next.js (`next dev`). Both Next.js App Router and Pages Router were verified in basic webpack development setups.
-- Framework navigation and Fast Refresh were tested on Node.js 24/Linux with React Router 7.18.8, Vite 7.3.8, react-scripts 5.0.1, and Next.js 16.1.4. npm installation and launch were exercised end to end, and yarn/pnpm commands were verified through detection tests.
+## AI Usage
 
-Package-manager detection prefers the `packageManager` field, then the lockfile, and defaults to npm if neither is present. Conflicting lockfiles require an explicit package manager. The base app must exist at the corresponding path in the requested ref.
-
-The tool creates a detached worktree in the system temporary directory and installs the base dependencies using its own package manager and lockfile. It installs current dependencies when they are missing. Ignored `.env` files in the current app directory are copied into the base without overwriting files already present there. Both app roots must return HTTP 200 before the comparison opens.
-
-## Synchronization and limitations
-
-- Routes synchronize across both frames, including path, query string, hash, and browser history. Mirroring a route uses a replacement navigation in the receiving frame, which can reload its app state.
-- Document scroll offsets synchronize in both directions. Different document sizes may clamp the offset. Nested scroll containers are outside the initial implementation.
-- Common clicks, simple text inputs, textareas, checkboxes, and selects are mirrored where a matching element is found. Matching uses a unique `data-testid` or ID when available, otherwise a structural selector and matching element metadata.
-- Missing or ambiguous matches are skipped. Password and file inputs, form submission buttons, external/download links, and complex gestures such as drag-and-drop or canvas interactions are excluded. Ordinary mirrored clicks can execute actions in both app instances.
-- The proxy preserves existing application security headers. Apps with frame restrictions, strict CSP, or development-origin checks may require their own configuration to allow the local comparison. Next.js 16.1.4 emitted an `allowedDevOrigins` warning during testing.
-- Normal Fast Refresh keeps framework-managed component state where supported. Full document reloads follow the app's normal state restoration behavior, with subsequent interactions synchronized again.
-- Process-tree cleanup was verified on Linux. Windows process-tree shutdown and broader framework/version compatibility remain unverified.
+This project was created with the help of AI agents.
