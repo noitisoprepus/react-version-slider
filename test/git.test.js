@@ -1,0 +1,29 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { resolveBaseRef } from '../src/git.js';
+
+test('resolves local branches, remote refs and tags and rejects invalid repositories or refs', (t) => {
+  const cwd = mkdtempSync(join(tmpdir(), 'version-slider-git-test-'));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+
+  const git = (...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
+
+  assert.throws(() => resolveBaseRef(cwd, 'main'), /not a Git working tree/);
+
+  git('init', '-q', '-b', 'main');
+  git('-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '-q', '--allow-empty', '-m', 'Initial');
+  const commit = git('rev-parse', 'HEAD');
+  git('update-ref', 'refs/remotes/origin/main', commit);
+  git('tag', 'v1.2.0');
+
+  for (const ref of ['main', 'origin/main', 'v1.2.0', commit]) {
+    assert.equal(resolveBaseRef(cwd, ref), commit);
+  }
+
+  assert.throws(() => resolveBaseRef(cwd, 'missing'), /Base ref does not exist/);
+  assert.throws(() => resolveBaseRef(cwd, '--help'), /Base ref does not exist/);
+});
