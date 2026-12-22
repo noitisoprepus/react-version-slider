@@ -4,8 +4,30 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { createServer } from 'node:net';
+import { once } from 'node:events';
 import { createWorktree, removeWorktree } from '../src/git.js';
 import { prepareCheckouts } from '../src/index.js';
+import { checkPorts } from '../src/server.js';
+
+test('checks for occupied and duplicate ports and accepts available ports', async (t) => {
+  const first = createServer().listen(0);
+  const second = createServer().listen(0);
+  t.after(() => {
+    first.close();
+    second.close();
+  });
+  await Promise.all([once(first, 'listening'), once(second, 'listening')]);
+  const basePort = first.address().port;
+  const currentPort = second.address().port;
+
+  await assert.rejects(checkPorts(basePort, basePort), /must be different/);
+  await assert.rejects(checkPorts(basePort, currentPort), new RegExp(`Port ${basePort} is unavailable`));
+  await new Promise(resolve => first.close(resolve));
+  await assert.rejects(checkPorts(basePort, currentPort), new RegExp(`Port ${currentPort} is unavailable`));
+  await new Promise(resolve => second.close(resolve));
+  await checkPorts(basePort, currentPort);
+});
 
 test('prepares the current checkout and fresh base with different local dependency versions', async (t) => {
   const cwd = mkdtempSync(join(tmpdir(), 'version-slider-install-test-'));

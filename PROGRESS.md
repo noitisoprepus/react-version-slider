@@ -2,6 +2,8 @@
 
 Each checkbox represents one independently testable commit. Complete steps in order, include the corresponding verification, and update the checkbox in the same commit. Use temporary repositories, isolated fixtures, and small browser checks where appropriate. Resolve relevant [open questions in PLAN.md](PLAN.md#open-questions-and-potential-conflicts) before implementing the affected behavior.
 
+Use the user's React project at `/mnt/2c7b60ed-34d4-4abb-9402-1afec55c8962/Development/React/hows-your-day-site` for later real-world verification.
+
 ## Planning and repository setup
 
 - [x] Transcribe `plan.pdf` into `PLAN.md` and record ambiguities. **Verify** all seven pages, including the architecture, requirements, implementation steps, exclusions and success criteria, are represented.
@@ -42,7 +44,8 @@ Each checkbox represents one independently testable commit. Complete steps in or
 
 ## Server management (`src/server.js`)
 
-- [ ] Check requested ports for availability. **Verify** a listening socket and duplicate app ports produce clear errors and free ports are accepted.
+- [x] Check requested ports for availability. **Verify** a listening socket and duplicate app ports produce clear errors and free ports are accepted.
+  - Added checks for duplicate and occupied ports using temporary listening sockets. All sixteen tests passed after retrying a timed-out permission review. Next, launch both dev servers.
 - [ ] Launch the two dev servers in their respective directories using the detected package managers and scripts. **Verify** fixture servers confirm their working directories and default/custom ports.
 - [ ] Wait for HTTP 200 from both servers. **Verify** delayed readiness succeeds, and a failed or non-ready server reports an error according to the agreed timeout behavior.
 - [ ] Stop the two server processes and their child processes. **Verify** previously bound ports are released on repeated shutdown and after a partial startup failure.

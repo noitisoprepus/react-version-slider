@@ -1,5 +1,20 @@
 import { spawn } from 'node:child_process';
+import { createServer } from 'node:net';
 import { detectInstallCommand } from './detect.js';
+
+export async function checkPorts(basePort, currentPort) {
+  if (basePort === currentPort) {
+    throw new Error('Base and current ports must be different.');
+  }
+
+  for (const port of [basePort, currentPort]) {
+    await new Promise((resolve, reject) => {
+      const server = createServer();
+      server.once('error', error => reject(new Error(`Port ${port} is unavailable: ${error.message}`, { cause: error })));
+      server.listen(port, () => server.close(error => error ? reject(error) : resolve()));
+    });
+  }
+}
 
 export function installDependencies(cwd, signal) {
   const { command, args } = detectInstallCommand(cwd);
