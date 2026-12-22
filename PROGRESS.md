@@ -55,7 +55,8 @@ Use the user's React project at `/mnt/2c7b60ed-34d4-4abb-9402-1afec55c8962/Devel
 
 ## Comparison UI (`src/comparison/`)
 
-- [ ] Serve the comparison HTML with two full-viewport layers pointed at the chosen app ports. **Verify** a browser loads both fixture apps with the same viewport dimensions.
+- [x] Serve the comparison HTML with two full-viewport layers pointed at the chosen app ports. **Verify** a browser loads both fixture apps with the same viewport dimensions.
+  - Hosted the comparison HTML on an ephemeral loopback port, with both frames filling the viewport. All twenty tests passed; Playwright loaded both fixture apps at 1280×720. Next, implement the draggable wipe divider.
 - [ ] Implement the vertical wipe using `clip-path` or a mask and a single horizontally draggable divider. **Verify** dragging to each edge and the middle reveals the expected portions without resizing either app. Check keyboard access to the divider and that interactions can reach either visible layer.
 - [ ] Inject `injector.js` into both apps through the agreed injection mechanism. **Verify** it runs inside both app frames on initial load and after page navigation.
 
