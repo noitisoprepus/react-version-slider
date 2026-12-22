@@ -1,10 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createWorktree, resolveBaseRef } from '../src/git.js';
+import { createWorktree, removeWorktree, resolveBaseRef } from '../src/git.js';
 
 test('resolves local branches, remote refs and tags and rejects invalid repositories or refs', (t) => {
   const cwd = mkdtempSync(join(tmpdir(), 'version-slider-git-test-'));
@@ -51,4 +51,28 @@ test('creates a detached worktree from the checked-out branch without touching d
   assert.equal(readFileSync(join(cwd, 'untracked.txt'), 'utf8'), 'untracked');
   assert.equal(git('status', '--porcelain'), status);
   assert.equal(git('branch', '--show-current'), 'main');
+});
+
+test('removes only its own temporary worktree, including generated files, and can retry cleanup', (t) => {
+  const cwd = mkdtempSync(join(tmpdir(), 'version-slider-git-test-'));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  const git = (...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
+
+  git('init', '-q', '-b', 'main');
+  git('-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '-q', '--allow-empty', '-m', 'Base');
+  writeFileSync(join(cwd, 'original.txt'), 'keep');
+  const status = git('status', '--porcelain');
+  const before = git('worktree', 'list', '--porcelain');
+  const worktree = createWorktree(cwd, 'main');
+  t.after(() => rmSync(worktree, { recursive: true, force: true }));
+  writeFileSync(join(worktree, 'generated.txt'), 'temporary');
+
+  removeWorktree(cwd, worktree);
+  removeWorktree(cwd, worktree);
+  removeWorktree(cwd, cwd);
+
+  assert.equal(existsSync(worktree), false);
+  assert.equal(git('worktree', 'list', '--porcelain'), before);
+  assert.equal(git('status', '--porcelain'), status);
+  assert.equal(readFileSync(join(cwd, 'original.txt'), 'utf8'), 'keep');
 });

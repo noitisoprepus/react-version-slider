@@ -3,6 +3,8 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+const createdWorktrees = new Set();
+
 function git(cwd, args) {
   return execFileSync('git', args, {
     cwd,
@@ -33,9 +35,17 @@ export function createWorktree(cwd, baseRef) {
 
   try {
     git(cwd, ['worktree', 'add', '--detach', path, commit]);
+    createdWorktrees.add(path);
     return path;
   } catch (error) {
     rmSync(path, { recursive: true, force: true });
     throw new Error(`Could not create base worktree: ${error.stderr || error.message}`, { cause: error });
   }
+}
+
+export function removeWorktree(cwd, path) {
+  if (!createdWorktrees.has(path)) return;
+
+  git(cwd, ['worktree', 'remove', '--force', path]);
+  createdWorktrees.delete(path);
 }
