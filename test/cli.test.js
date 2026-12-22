@@ -103,9 +103,27 @@ fetch(process.argv[2]).then(response => fs.writeFileSync(process.env.VERSION_SLI
 const http = require('node:http');
 const fs = require('node:fs');
 const port = Number(process.argv[process.argv.indexOf('--port') + 1]);
-http.createServer((req, res) => res.writeHead(200, {'Content-Type':'text/html'}).end('<html><head></head><body>' + fs.readFileSync('app.txt', 'utf8') + '</body></html>')).listen(port);
+const content = fs.readFileSync('app.txt', 'utf8');
+if (process.env.VERSION_SLIDER_TEST_FAIL_BASE && content === 'base content') process.exit(7);
+const server = http.createServer((req, res) => {
+  if (req.url === '/exit' && content === 'current content') {
+    res.end('exiting');
+    server.close(() => process.exit(0));
+  } else {
+    res.writeHead(200, {'Content-Type':'text/html'}).end('<html><head></head><body>' + content + '</body></html>');
+  }
+}).listen(port);
 `, { mode: 0o755 });
-  writeFileSync(join(cwd, 'package.json'), JSON.stringify({ name: 'fixture', scripts: { dev: 'vite' }, dependencies: { react: 'file:./fixture-react' }, devDependencies: { vite: 'file:./fixture-vite' } }));
+  writeFileSync(join(cwd, 'preinstall.cjs'), `
+if (process.env.VERSION_SLIDER_TEST_INSTALL_PORT) {
+  const http = require('node:http');
+  const fs = require('node:fs');
+  http.createServer((req, res) => res.end('installing')).listen(Number(process.env.VERSION_SLIDER_TEST_INSTALL_PORT), () => {
+    fs.writeFileSync(process.env.VERSION_SLIDER_TEST_INSTALL_MARKER, 'ready');
+  });
+}
+`);
+  writeFileSync(join(cwd, 'package.json'), JSON.stringify({ name: 'fixture', scripts: { dev: 'vite', preinstall: 'node preinstall.cjs' }, dependencies: { react: 'file:./fixture-react' }, devDependencies: { vite: 'file:./fixture-vite' } }));
   writeFileSync(join(cwd, '.gitignore'), 'node_modules/\n.npm-cache/\n.test-bin/\n');
   writeFileSync(join(cwd, 'app.txt'), 'base content');
   execFileSync('npm', ['install', '--package-lock-only', '--ignore-scripts'], { cwd, env });
@@ -116,11 +134,17 @@ http.createServer((req, res) => res.writeHead(200, {'Content-Type':'text/html'})
   const status = git('status', '--porcelain');
   const worktrees = git('worktree', 'list', '--porcelain');
 
-  const sockets = [createServer().listen(0), createServer().listen(0)];
+  const sockets = [createServer().listen(0), createServer().listen(0), createServer().listen(0)];
   await Promise.all(sockets.map(socket => once(socket, 'listening')));
-  const [currentPort, basePort] = sockets.map(socket => socket.address().port);
+  const [currentPort, basePort, installPort] = sockets.map(socket => socket.address().port);
   await Promise.all(sockets.map(socket => new Promise(resolve => socket.close(resolve))));
   const cliArgs = [fileURLToPath(new URL('../bin/cli.js', import.meta.url)), 'main', '--current-port', String(currentPort), '--base-port', String(basePort)];
+  const assertClean = async url => {
+    assert.equal(git('worktree', 'list', '--porcelain'), worktrees);
+    assert.equal(git('status', '--porcelain'), status);
+    await checkPorts(basePort, currentPort);
+    if (url) await assert.rejects(fetch(url));
+  };
   child = spawn(process.execPath, [...cliArgs, '--no-open'], { cwd, env });
 
   const url = await waitForComparisonURL(child);
@@ -137,8 +161,7 @@ http.createServer((req, res) => res.writeHead(200, {'Content-Type':'text/html'})
   const exited = once(child, 'exit');
   child.kill('SIGTERM');
   assert.deepEqual(await exited, [143, null]);
-  assert.equal(git('worktree', 'list', '--porcelain'), worktrees);
-  await checkPorts(basePort, currentPort);
+  await assertClean(url);
   assert.equal(existsSync(marker), false);
 
   child = spawn(process.execPath, cliArgs, { cwd, env });
@@ -147,8 +170,32 @@ http.createServer((req, res) => res.writeHead(200, {'Content-Type':'text/html'})
   assert.deepEqual(JSON.parse(readFileSync(marker, 'utf8')), { url: openedURL, status: 200 });
   assert.equal((await fetch(openedURL)).status, 200);
   const openedExit = once(child, 'exit');
-  child.kill('SIGTERM');
-  assert.deepEqual(await openedExit, [143, null]);
-  assert.equal(git('worktree', 'list', '--porcelain'), worktrees);
-  await checkPorts(basePort, currentPort);
+  child.kill('SIGINT');
+  assert.deepEqual(await openedExit, [130, null]);
+  await assertClean(openedURL);
+
+  child = spawn(process.execPath, [...cliArgs, '--no-open'], { cwd, env });
+  const normalURL = await waitForComparisonURL(child);
+  const normalExit = once(child, 'exit');
+  assert.equal(await (await fetch(`http://localhost:${currentPort}/exit`)).text(), 'exiting');
+  assert.deepEqual(await normalExit, [0, null]);
+  await assertClean(normalURL);
+
+  child = spawn(process.execPath, [...cliArgs, '--no-open'], { cwd, env: { ...env, VERSION_SLIDER_TEST_FAIL_BASE: '1' } });
+  const failedExit = once(child, 'exit');
+  await assert.rejects(waitForComparisonURL(child), /exited before readiness \(7\)/);
+  assert.deepEqual(await failedExit, [1, null]);
+  await assertClean();
+
+  const installMarker = join(bin, 'installing');
+  child = spawn(process.execPath, [...cliArgs, '--no-open'], { cwd, env: { ...env, VERSION_SLIDER_TEST_INSTALL_PORT: String(installPort), VERSION_SLIDER_TEST_INSTALL_MARKER: installMarker } });
+  child.stdout.resume();
+  child.stderr.resume();
+  const installExit = once(child, 'exit');
+  for (let attempt = 0; attempt < 200 && !existsSync(installMarker); attempt++) await delay(25);
+  assert.equal(existsSync(installMarker), true);
+  child.kill('SIGINT');
+  assert.deepEqual(await installExit, [130, null]);
+  await assertClean();
+  await checkPorts(installPort, currentPort);
 });
