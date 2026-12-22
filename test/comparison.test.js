@@ -37,6 +37,7 @@ test('hosts the comparison page with two independent injection proxies', async (
   const slider = await fetch(new URL('/slider.js', comparison.url));
   assert.equal(slider.status, 200);
   assert.match(slider.headers.get('content-type'), /javascript/);
+  assert.match(await (await fetch(new URL('/bridge.js', comparison.url))).text(), /connectParent/);
   assert.equal((await fetch(new URL('/missing', comparison.url))).status, 404);
 
   for (const [url, label] of [[base, 'base'], [current, 'current']]) {
@@ -51,6 +52,7 @@ test('hosts the comparison page with two independent injection proxies', async (
       const scriptUrl = new URL(injected, url);
       assert.equal(scriptUrl.searchParams.get('parent'), new URL(comparison.url).origin);
       assert.match(await (await fetch(scriptUrl)).text(), /react-version-slider:ready/);
+      assert.match(await (await fetch(new URL('./bridge.js', scriptUrl))).text(), /connectFrame/);
     }
     assert.equal(await (await fetch(new URL('/asset.js', url))).text(), `export default '${label}';`);
     const redirect = await fetch(new URL('/redirect', url), { redirect: 'manual' });

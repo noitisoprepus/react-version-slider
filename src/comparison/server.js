@@ -6,11 +6,14 @@ import { startProxy } from './proxy.js';
 export async function startComparison({ basePort, currentPort }) {
   const template = readFileSync(new URL('./index.html', import.meta.url), 'utf8');
   let html;
-  const slider = readFileSync(new URL('./slider.js', import.meta.url));
+  const scripts = new Map([
+    ['/slider.js', readFileSync(new URL('./slider.js', import.meta.url))],
+    ['/bridge.js', readFileSync(new URL('../sync/bridge.js', import.meta.url))],
+  ]);
 
   const server = createServer((req, res) => {
-    if (req.url === '/slider.js') {
-      res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8' }).end(slider);
+    if (scripts.has(req.url)) {
+      res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8' }).end(scripts.get(req.url));
       return;
     }
     if (req.url !== '/') {

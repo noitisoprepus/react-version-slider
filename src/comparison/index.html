@@ -67,5 +67,9 @@
   <iframe id="base" title="Base version" src="__BASE_URL__"></iframe>
   <div id="divider" role="slider" tabindex="0" aria-label="Base version visibility" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"></div>
   <script src="/slider.js" type="module"></script>
+  <script type="module">
+    import { connectParent } from '/bridge.js';
+    connectParent(document.querySelectorAll('iframe'));
+  </script>
 </body>
 </html>

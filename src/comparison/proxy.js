@@ -5,15 +5,19 @@ import { readFileSync } from 'node:fs';
 import { brotliDecompressSync, gunzipSync, inflateSync } from 'node:zlib';
 
 const injectorPath = '/__react-version-slider__/injector.js';
-const injector = readFileSync(new URL('./injector.js', import.meta.url));
+const scripts = new Map([
+  [injectorPath, readFileSync(new URL('./injector.js', import.meta.url))],
+  ['/__react-version-slider__/bridge.js', readFileSync(new URL('../sync/bridge.js', import.meta.url))],
+]);
 const decompress = { br: brotliDecompressSync, gzip: gunzipSync, deflate: inflateSync };
 
 export async function startProxy(port, parentOrigin) {
   const script = `<script type="module" src="${injectorPath}?parent=${encodeURIComponent(parentOrigin)}"></script>`;
   const sockets = new Set();
   const server = createServer((req, res) => {
-    if (req.url.split('?')[0] === injectorPath) {
-      res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-store' }).end(injector);
+    const scriptPath = req.url.split('?')[0];
+    if (scripts.has(scriptPath)) {
+      res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-store' }).end(scripts.get(scriptPath));
       return;
     }
 

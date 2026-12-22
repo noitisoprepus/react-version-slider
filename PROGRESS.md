@@ -64,7 +64,8 @@ Use the user's React project at `/mnt/2c7b60ed-34d4-4abb-9402-1afec55c8962/Devel
 
 ## Synchronization (`src/sync/`)
 
-- [ ] Implement the parent `postMessage` bridge and frame message handlers. **Verify** a test message travels in both directions, only the intended frames can participate, and relayed messages do not echo indefinitely.
+- [x] Implement the parent `postMessage` bridge and frame message handlers. **Verify** a test message travels in both directions, only the intended frames can participate, and relayed messages do not echo indefinitely.
+  - Added frame-origin and window identity validation, separate outgoing and applied messages, and synchronous echo suppression. All twenty-one Node tests passed. Playwright confirmed both directions, ignored a third iframe and self-posted message, and suppressed attempted replay echoes. Next, synchronize routes.
 - [ ] Synchronize path and query string for route changes in either frame, including client-side navigation and browser history. **Verify** React Router and supported Next.js navigation fixtures reach equivalent paths and queries on both sides without loops.
 - [ ] Synchronize vertical scroll and horizontal scroll where relevant with a short debounce. **Verify** scrolling either frame updates the other and both settle without bouncing.
 - [ ] Mirror basic clicks using captured and serialized events. **Verify** matching buttons work in both directions, an absent matching element is handled according to the agreed rules, and replayed clicks do not repeat indefinitely.
