@@ -74,7 +74,8 @@ Use the user's React project at `/mnt/2c7b60ed-34d4-4abb-9402-1afec55c8962/Devel
   - Added delegated trusted-click capture, stable-ID or structural target matching, and replay without echo. All twenty-one Node tests and real React browser checks passed for both directions, nested click targets, missing elements, and no duplicate events. Form submissions are skipped by default and verified to occur only in the active frame. Next, mirror simple text inputs.
 - [x] Mirror simple text field inputs. **Verify** values and corresponding React input handling update in both directions without feedback loops.
   - Added native value-setter and input-event replay for text fields and textareas, including React-controlled inputs. All twenty-one Node tests and browser checks passed in both directions, with password inputs excluded. Next, mirror checkboxes and selects.
-- [ ] Mirror checkbox and select changes. **Verify** checked and selected states update React-managed components on both sides without duplicate events.
+- [x] Mirror checkbox and select changes. **Verify** checked and selected states update React-managed components on both sides without duplicate events.
+  - Added state-based checkbox replay and select-value synchronization. All twenty-one Node tests passed; React browser checks passed with real clicks and keyboard selections, producing exactly two change events per control in each frame. Playwright's synthetic select helper was correctly ignored. Next, verify framework HMR.
 
 ## Hot reload resilience
 

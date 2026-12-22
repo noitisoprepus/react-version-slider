@@ -49,6 +49,14 @@ function isTextInput(element) {
     (element instanceof HTMLInputElement && ['text', 'search', 'email', 'url', 'tel', 'number'].includes(element.type));
 }
 
+function isCheckbox(element) {
+  return element instanceof HTMLInputElement && element.type === 'checkbox';
+}
+
+function selectedValues(element) {
+  return Array.from(element.selectedOptions, option => option.value);
+}
+
 export function syncInteractions(bridge) {
   document.addEventListener('click', event => {
     if (!event.isTrusted || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || !(event.target instanceof Element)) return;
@@ -75,5 +83,34 @@ export function syncInteractions(bridge) {
     const prototype = element instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
     Object.getOwnPropertyDescriptor(prototype, 'value').set.call(element, message.value);
     element.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+
+  document.addEventListener('change', event => {
+    const element = event.target;
+    if (!event.isTrusted) return;
+    if (isCheckbox(element)) bridge.send('control', { target: describe(element), checked: element.checked });
+    else if (element instanceof HTMLSelectElement) bridge.send('control', { target: describe(element), values: selectedValues(element) });
+  }, true);
+
+  bridge.on('control', message => {
+    const element = matchingElement(message?.target);
+    if (isCheckbox(element)) {
+      if (typeof message.checked === 'boolean' && element.checked !== message.checked) element.click();
+      return;
+    }
+
+    if (!(element instanceof HTMLSelectElement) || !Array.isArray(message.values)) return;
+    const values = new Set(message.values);
+    const options = Array.from(element.options);
+    if ([...values].some(value => !options.some(option => option.value === value))) return;
+    if (JSON.stringify(selectedValues(element)) === JSON.stringify(message.values)) return;
+
+    if (element.multiple) {
+      for (const option of options) option.selected = values.has(option.value);
+    } else {
+      element.value = message.values[0] ?? '';
+    }
+    element.dispatchEvent(new Event('input', { bubbles: true }));
+    element.dispatchEvent(new Event('change', { bubbles: true }));
   });
 }
