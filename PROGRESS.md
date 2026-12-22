@@ -79,7 +79,8 @@ Use the user's React project at `/mnt/2c7b60ed-34d4-4abb-9402-1afec55c8962/Devel
 
 ## Hot reload resilience
 
-- [ ] Preserve native HMR/Fast Refresh for the current working tree through the comparison and injection mechanisms. **Verify** an edit appears in the current layer of Vite, CRA and supported Next.js fixtures while the base snapshot and slider remain usable.
+- [x] Preserve native HMR/Fast Refresh for the current working tree through the comparison and injection mechanisms. **Verify** an edit appears in the current layer of Vite, CRA and supported Next.js fixtures while the base snapshot and slider remain usable.
+  - Verified native Fast Refresh through the existing HTTP/WebSocket proxies in actual Vite 7.3.8 with React plugin, CRA react-scripts 5.0.1, and Next.js 16.1.4 App Router and Pages Router fixtures on Node.js 24/Linux. All four browser tests preserved React state, the original iframe documents, the base snapshot, and slider position after a current-source edit. Dependencies were installed only in temporary fixtures. No implementation changes were needed. Next, verify synchronization after repeated refreshes and full reloads.
 - [ ] Recover synchronization after current-frame reloads or Fast Refresh, using event delegation where possible. **Verify** repeated updates and full reloads retain working route, scroll and interaction sync without duplicate listeners.
 
 ## CLI orchestration and cleanup (`src/index.js`, `bin/cli.js`)
