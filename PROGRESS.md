@@ -27,7 +27,8 @@ Each checkbox represents one independently testable commit. Complete steps in or
 
 ## React project detection (`src/detect.js`)
 
-- [ ] Read package metadata and recognize React projects. **Verify** valid React metadata is accepted and missing or non-React projects produce a clear error.
+- [x] Read package metadata and recognize React projects. **Verify** valid React metadata is accepted and missing or non-React projects produce a clear error.
+  - Read and validate `package.json` in the selected app directory, accepting React in dependencies or devDependencies. All eight tests passed. Next, detect the package manager.
 - [ ] Detect npm, yarn and pnpm. **Verify** fixtures for each package manager select the correct command according to the agreed detection rules.
 - [ ] Detect the Vite React start script and port invocation. **Verify** common Vite package scripts resolve to the requested dev server command.
 - [ ] Detect the Create React App start script and port invocation. **Verify** a CRA fixture resolves to the correct script and requested port.
