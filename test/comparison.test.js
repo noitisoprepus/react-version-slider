@@ -55,6 +55,7 @@ test('hosts the comparison page with two independent injection proxies', async (
       assert.match(await (await fetch(new URL('./bridge.js', scriptUrl))).text(), /connectFrame/);
       assert.match(await (await fetch(new URL('./route.js', scriptUrl))).text(), /syncRoute/);
       assert.match(await (await fetch(new URL('./scroll.js', scriptUrl))).text(), /syncScroll/);
+      assert.match(await (await fetch(new URL('./interaction.js', scriptUrl))).text(), /syncInteractions/);
     }
     assert.equal(await (await fetch(new URL('/asset.js', url))).text(), `export default '${label}';`);
     const redirect = await fetch(new URL('/redirect', url), { redirect: 'manual' });
