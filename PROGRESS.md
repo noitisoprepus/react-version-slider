@@ -88,7 +88,8 @@ Use the user's React project at `/mnt/2c7b60ed-34d4-4abb-9402-1afec55c8962/Devel
 
 - [x] Wire validation, worktree creation, app preparation, startup, readiness and comparison page hosting into the CLI. **Verify** a dirty React fixture launches both versions with the correct ports and renders the comparison page.
   - Connected the executable to validation, isolated worktree creation, dependency preparation, both dev servers, readiness, and comparison hosting. Added session cleanup and signal-aware startup so the newly connected CLI can exit safely. All twenty-two tests passed, including a dirty Git fixture with different base/current content on custom ports, injected comparison frames, and SIGTERM cleanup. Next, open the comparison in the browser automatically.
-- [ ] Open the comparison URL automatically unless `--no-open` is passed. **Verify** the browser opens after readiness with the default behavior and is suppressed with `--no-open`; the comparison URL remains accessible.
+- [x] Open the comparison URL automatically unless `--no-open` is passed. **Verify** the browser opens after readiness with the default behavior and is suppressed with `--no-open`; the comparison URL remains accessible.
+  - Added native platform browser launch after comparison startup, with manual URL output if the opener fails. All twenty-two tests passed; a temporary Linux opener stub received the ready comparison URL and confirmed HTTP 200, while `--no-open` caused no invocation. Next, verify all session cleanup paths.
 - [ ] Register cleanup for `SIGINT`, `SIGTERM`, normal exit and failed startup according to the agreed recovery rules. **Verify** each exit path terminates both app processes, stops comparison hosting, clears any tool-created artifacts and removes the temporary worktree without altering the original files.
 
 ## Documentation and end-to-end verification

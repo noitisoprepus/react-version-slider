@@ -2,13 +2,33 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { delimiter, join } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { parseOptions } from '../src/index.js';
 import { checkPorts } from '../src/server.js';
+
+function waitForComparisonURL(child) {
+  return new Promise((resolve, reject) => {
+    let output = '';
+    let errors = '';
+    const timer = setTimeout(() => reject(new Error(`CLI did not start: ${output}\n${errors}`)), 15000);
+    child.stdout.on('data', chunk => {
+      output += chunk;
+      const match = output.match(/Comparison URL: (http:\/\/[^\s]+)/);
+      if (match) {
+        clearTimeout(timer);
+        resolve(match[1]);
+      }
+    });
+    child.stderr.on('data', chunk => { errors += chunk; });
+    child.once('error', error => { clearTimeout(timer); reject(error); });
+    child.once('exit', code => { clearTimeout(timer); reject(new Error(`CLI exited ${code}: ${errors}`)); });
+  });
+}
 
 test('reads the base ref and default options', () => {
   assert.deepEqual(parseOptions(['main']), {
@@ -51,6 +71,15 @@ test('CLI invocation reports errors with usage and a failing exit code', () => {
 test('CLI starts both versions of a dirty checkout and hosts the comparison', async (t) => {
   const cwd = mkdtempSync(join(tmpdir(), 'version-slider-cli-test-'));
   const env = { ...process.env, npm_config_offline: 'true', npm_config_audit: 'false', npm_config_fund: 'false', npm_config_cache: join(cwd, '.npm-cache') };
+  const bin = join(cwd, '.test-bin');
+  const marker = join(bin, 'opened.json');
+  mkdirSync(bin);
+  env.PATH = bin + delimiter + env.PATH;
+  env.VERSION_SLIDER_TEST_OPENED = marker;
+  writeFileSync(join(bin, process.platform === 'darwin' ? 'open' : 'xdg-open'), `#!${process.execPath}
+const fs = require('node:fs');
+fetch(process.argv[2]).then(response => fs.writeFileSync(process.env.VERSION_SLIDER_TEST_OPENED, JSON.stringify({url: process.argv[2], status: response.status})));
+`, { mode: 0o755 });
   const git = (...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
   let child;
   t.after(async () => {
@@ -77,7 +106,7 @@ const port = Number(process.argv[process.argv.indexOf('--port') + 1]);
 http.createServer((req, res) => res.writeHead(200, {'Content-Type':'text/html'}).end('<html><head></head><body>' + fs.readFileSync('app.txt', 'utf8') + '</body></html>')).listen(port);
 `, { mode: 0o755 });
   writeFileSync(join(cwd, 'package.json'), JSON.stringify({ name: 'fixture', scripts: { dev: 'vite' }, dependencies: { react: 'file:./fixture-react' }, devDependencies: { vite: 'file:./fixture-vite' } }));
-  writeFileSync(join(cwd, '.gitignore'), 'node_modules/\n.npm-cache/\n');
+  writeFileSync(join(cwd, '.gitignore'), 'node_modules/\n.npm-cache/\n.test-bin/\n');
   writeFileSync(join(cwd, 'app.txt'), 'base content');
   execFileSync('npm', ['install', '--package-lock-only', '--ignore-scripts'], { cwd, env });
   git('add', '.');
@@ -91,24 +120,10 @@ http.createServer((req, res) => res.writeHead(200, {'Content-Type':'text/html'})
   await Promise.all(sockets.map(socket => once(socket, 'listening')));
   const [currentPort, basePort] = sockets.map(socket => socket.address().port);
   await Promise.all(sockets.map(socket => new Promise(resolve => socket.close(resolve))));
-  child = spawn(process.execPath, [fileURLToPath(new URL('../bin/cli.js', import.meta.url)), 'main', '--current-port', String(currentPort), '--base-port', String(basePort), '--no-open'], { cwd, env });
+  const cliArgs = [fileURLToPath(new URL('../bin/cli.js', import.meta.url)), 'main', '--current-port', String(currentPort), '--base-port', String(basePort)];
+  child = spawn(process.execPath, [...cliArgs, '--no-open'], { cwd, env });
 
-  const url = await new Promise((resolve, reject) => {
-    let output = '';
-    let errors = '';
-    const timer = setTimeout(() => reject(new Error(`CLI did not start: ${output}\n${errors}`)), 15000);
-    child.stdout.on('data', chunk => {
-      output += chunk;
-      const match = output.match(/Comparison URL: (http:\/\/[^\s]+)/);
-      if (match) {
-        clearTimeout(timer);
-        resolve(match[1]);
-      }
-    });
-    child.stderr.on('data', chunk => { errors += chunk; });
-    child.once('error', error => { clearTimeout(timer); reject(error); });
-    child.once('exit', code => { clearTimeout(timer); reject(new Error(`CLI exited ${code}: ${errors}`)); });
-  });
+  const url = await waitForComparisonURL(child);
 
   const html = await (await fetch(url)).text();
   for (const [id, port, content] of [['current', currentPort, 'current content'], ['base', basePort, 'base content']]) {
@@ -122,6 +137,18 @@ http.createServer((req, res) => res.writeHead(200, {'Content-Type':'text/html'})
   const exited = once(child, 'exit');
   child.kill('SIGTERM');
   assert.deepEqual(await exited, [143, null]);
+  assert.equal(git('worktree', 'list', '--porcelain'), worktrees);
+  await checkPorts(basePort, currentPort);
+  assert.equal(existsSync(marker), false);
+
+  child = spawn(process.execPath, cliArgs, { cwd, env });
+  const openedURL = await waitForComparisonURL(child);
+  for (let attempt = 0; attempt < 100 && !existsSync(marker); attempt++) await delay(25);
+  assert.deepEqual(JSON.parse(readFileSync(marker, 'utf8')), { url: openedURL, status: 200 });
+  assert.equal((await fetch(openedURL)).status, 200);
+  const openedExit = once(child, 'exit');
+  child.kill('SIGTERM');
+  assert.deepEqual(await openedExit, [143, null]);
   assert.equal(git('worktree', 'list', '--porcelain'), worktrees);
   await checkPorts(basePort, currentPort);
 });

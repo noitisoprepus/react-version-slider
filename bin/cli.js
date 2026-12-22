@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 
 import { once } from 'node:events';
+import { spawn } from 'node:child_process';
 import { parseOptions, startComparisonSession } from '../src/index.js';
 
 const controller = new AbortController();
@@ -17,10 +18,20 @@ process.on('SIGTERM', onTerminate);
 let options;
 let session;
 
+function openBrowser(url) {
+  const command = process.platform === 'darwin' ? 'open' : process.platform === 'win32' ? 'cmd.exe' : 'xdg-open';
+  const args = process.platform === 'win32' ? ['/d', '/c', 'start', '', url] : [url];
+  const child = spawn(command, args, { detached: true, stdio: 'ignore' });
+  child.once('error', error => console.error(`Could not open the comparison browser: ${error.message}`));
+  child.once('exit', code => { if (code) console.error(`Browser opener exited with code ${code}. Open ${url} manually.`); });
+  child.unref();
+}
+
 try {
   options = parseOptions(process.argv.slice(2));
   session = await startComparisonSession(process.cwd(), options, controller.signal);
   console.log(`Comparison URL: ${session.url}`);
+  if (options.open && !controller.signal.aborted) openBrowser(session.url);
 
   if (!controller.signal.aborted) {
     await Promise.race([
