@@ -1,0 +1,224 @@
+# react-version-slider (npm package)
+
+## Goal
+
+A single-command CLI tool that visually compares the current React working tree against a base branch using a vertical wipe slider, with synchronized navigation, scrolling, and basic interaction mirroring.
+
+### Basic usage
+
+```bash
+npx react-version-slider main
+```
+
+### With custom ports
+
+```bash
+npx react-version-slider main --base-port 3000 --current-port 3001
+```
+
+The tool will perform the following steps.
+
+1. Create a Git worktree for the given base branch.
+2. Start both React apps (current directory + worktree).
+3. Open a comparison page with a vertical draggable divider.
+4. Keep routes, scroll position, and basic interactions in sync.
+5. Support hot-reloading on the current-changes layer.
+6. Clean up the worktree on exit.
+
+## High-Level Architecture
+
+```text
+react-version-slider/
+├── package.json
+├── bin/
+│   └── cli.js
+├── src/
+│   ├── index.js          # Main orchestration
+│   ├── git.js            # Worktree create / cleanup
+│   ├── detect.js         # Detect React setup + start command
+│   ├── server.js         # Start both servers + readiness
+│   ├── sync/
+│   │   ├── bridge.js     # postMessage bridge logic
+│   │   ├── route.js      # Route synchronization
+│   │   ├── scroll.js     # Scroll synchronization
+│   │   └── interaction.js # Click / input mirroring
+│   └── comparison/
+│       ├── index.html
+│       ├── slider.js     # Vertical wipe
+│       └── injector.js   # Script injected into both apps
+└── README.md
+```
+
+## Detailed Requirements
+
+### 1. CLI Interface
+
+```bash
+react-version-slider <base-branch> [options]
+```
+
+The `<base-branch>` argument is required (e.g. `main`, `origin/main`, `v1.2.0`).
+
+| Option | Description | Default |
+| --- | --- | --- |
+| `--base-port <number>` | Port for the base branch instance | 5174 |
+| `--current-port <number>` | Port for the current working tree | 5173 |
+| `--no-open` | Do not automatically open the browser | Open the browser |
+
+Exit with clear errors in these cases.
+
+- Not a Git repository.
+- Base branch does not exist.
+- Not a React project.
+- Requested ports are unavailable.
+
+### 2. Git Worktree Handling
+
+- Create a temporary worktree for the base branch.
+- Preferred location is the system temp directory or `.react-version-slider/` (Git-ignored).
+- Command given in the plan is `git worktree add <path> <base-branch>`.
+- On exit (`SIGINT`, `SIGTERM`, or normal), remove the worktree cleanly.
+- Must work even if the working tree is dirty.
+
+### 3. Project Detection (React only)
+
+Supported setups
+
+- Vite + React.
+- Create React App.
+- Next.js (basic support).
+
+Detect the following.
+
+- Presence of `react` in dependencies.
+- Correct start command (`dev`, `start`, `next dev`, etc.).
+- Package manager (npm / yarn / pnpm).
+
+### 4. Starting the Two Instances
+
+- Current working directory → `--current-port` (default 5173).
+- Base branch worktree → `--base-port` (default 5174).
+- Start both using the detected package manager + script.
+- Wait until both respond with HTTP 200.
+- **Hot reload.** The current-changes instance must keep its normal HMR / Fast Refresh behavior. The comparison page should not break when the current layer hot-reloads.
+
+### 5. Comparison UI
+
+- Two full-viewport layers (iframes or equivalent).
+- Single vertical divider that the user can drag horizontally.
+- Dragging the divider reveals more of one version and less of the other (CSS `clip-path` wipe).
+- No other visible controls required in the first version.
+
+### 6. Synchronization Features
+
+#### Route Sync
+
+- When the user navigates in either instance (React Router, Next.js router, or browser history), the other instance should navigate to the same path + query string.
+- Inject a small script into both apps that listens for route changes and communicates via `postMessage` through the parent comparison page.
+
+#### Scroll Sync
+
+- Vertical (and horizontal if relevant) scroll position should stay roughly in sync between the two instances.
+- Use `postMessage` to broadcast scroll position and apply it on the other side (with a short debounce to avoid feedback loops).
+
+#### Interaction Mirroring
+
+- Basic interactions performed on one side should be mirrored on the other.
+  - Clicks.
+  - Simple form inputs (text fields, checkboxes, selects) where feasible.
+- Implementation approach
+  - Capture events in the active iframe.
+  - Serialize a minimal event description.
+  - Replay on the other iframe via the injected script.
+- Focus on the most common cases. Perfect mirroring is unnecessary. Complex drag-and-drop or canvas interactions can be out of scope.
+
+#### Bridge Design
+
+- Parent comparison page acts as the message hub.
+- Each iframe receives an injected script that performs the following functions.
+  - Listens for route/scroll/interaction events.
+  - Posts them to the parent.
+  - Receives mirrored events from the parent and applies them.
+
+### 7. Hot Reload of Current Changes
+
+- The current working tree instance must retain normal Vite / CRA / Next.js hot module replacement.
+- When the current layer reloads or Fast Refreshes, the comparison UI should recover gracefully (re-attach listeners if needed).
+- The base branch instance does not need HMR.
+
+### 8. Cleanup
+
+On exit, perform the following.
+
+- Kill both child processes.
+- Remove the Git worktree.
+- Exit cleanly.
+
+## Implementation Steps for the AI Agent
+
+1. **Scaffold the package**
+   - `package.json` with bin entry.
+   - Minimal dependencies (`commander` or equivalent, `open`, process management helpers).
+2. **Git layer (`src/git.js`)**
+   - Create and remove worktrees safely.
+3. **Detection (`src/detect.js`)**
+   - Identify React project and start command.
+4. **Server management (`src/server.js`)**
+   - Spawn both servers on configurable ports.
+   - Wait for readiness.
+   - Support clean shutdown.
+5. **Comparison page + slider**
+   - Vertical wipe using `clip-path` or mask.
+   - Draggable divider only.
+6. **Sync system**
+   - Injector script that runs inside both React apps.
+   - Parent bridge that routes messages.
+   - Separate modules for route, scroll, and interaction sync.
+   - Guard against infinite feedback loops.
+7. **Hot-reload resilience**
+   - Re-initialize listeners after the current iframe reloads.
+   - Prefer robust event delegation where possible.
+8. **CLI wiring**
+   - Parse branch + port flags.
+   - Orchestrate the full flow.
+   - Register cleanup handlers.
+9. **README**
+   - Usage examples.
+   - Supported React setups.
+   - Notes on limitations of interaction mirroring.
+
+## Out of Scope
+
+- Support for non-React frameworks.
+- Opacity / blend mode.
+- Side-by-side layout toggle.
+- Advanced interaction mirroring (drag-and-drop, canvas, complex gestures).
+- Visual pixel diff highlighting.
+- Configuration files (CLI flags only).
+
+## Success Criteria
+
+- `npx react-version-slider main` starts both instances and opens the slider UI.
+- Dragging the vertical line cleanly reveals one version or the other.
+- Navigating in one instance updates the route in the other.
+- Scrolling one instance scrolls the other.
+- Basic clicks and form inputs are mirrored.
+- Editing files in the current working tree triggers normal hot reload of that layer.
+- Custom ports work via `--base-port` and `--current-port`.
+- Ctrl+C fully cleans up processes and the worktree.
+
+## Open Questions and Potential Conflicts
+
+These questions arose during review of the source plan.
+
+- **Worktree checkout.** The specified `git worktree add <path> <base-branch>` command can fail when that branch is already checked out. Is a detached worktree at the requested ref acceptable, including for remote refs and tags?
+- **Dependency and environment setup.** A fresh worktree generally lacks installed dependencies and ignored environment files. Should the tool install dependencies automatically, reuse the current project's installed dependencies, or require manual setup? How should environment files be handled, especially if the branches use different dependencies?
+- **Project detection.** Should each version be detected independently if scripts, frameworks, lockfiles or package managers differ? What should happen with multiple lockfiles, missing scripts, or React apps in a monorepo/subdirectory?
+- **Comparison page and injection.** The plan specifies `postMessage` and separate app ports but gives no comparison server port or mechanism to inject a script into cross-origin pages without modifying checked-out source files. How should the page be hosted, scripts injected, and HMR connections preserved? How should locally configured CSP or frame restrictions be handled?
+- **Readiness.** Both applications must return HTTP 200, but the URL to check, timeout, and behavior for root routes that redirect or require authentication are unspecified.
+- **Next.js support.** What does basic support cover (Pages Router, App Router, or both), and which framework, Node.js, and OS versions are supported?
+- **Route synchronization.** Should hash fragments, hash routing, missing routes, and browser back/forward across the parent and child frames be supported? Is a full-page navigation acceptable when mirroring a client-side route change?
+- **Scroll synchronization.** Should scroll positions use pixels or relative progress when the layouts differ, and should nested scroll containers be synchronized?
+- **Interaction mirroring.** How should matching elements be identified across changed DOMs? Which form types and events are required, and how should actions with side effects (e.g. form submission) and sensitive input be treated? The plan requires basic inputs where feasible but does not define success when a matching element is absent.
+- **Initial and restored comparison state.** The plan does not specify which version appears on each side, the initial divider position or route, or whether the current route, scroll and input state should be restored after a full iframe reload.
+- **Cleanup and recovery.** How should the tool handle a failed partial startup, a child process that exits unexpectedly, worktree removal when generated files are present, or a previous session that could not clean up?

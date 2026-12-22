@@ -1,0 +1,69 @@
+# Implementation Progress
+
+Each checkbox represents one independently testable commit. Complete steps in order, include the corresponding verification, and update the checkbox in the same commit. Use temporary repositories, isolated fixtures, and small browser checks where appropriate. Resolve relevant [open questions in PLAN.md](PLAN.md#open-questions-and-potential-conflicts) before implementing the affected behavior.
+
+## Planning and repository setup
+
+- [x] Transcribe `plan.pdf` into `PLAN.md` and record ambiguities. **Verify** all seven pages, including the architecture, requirements, implementation steps, exclusions and success criteria, are represented.
+- [x] Create `PROGRESS.md` and a Node.js project `.gitignore`. **Verify** each implementation step has an observable acceptance check and generated project files are ignored.
+- [x] Initialize the Git repository and commit the planning files and source PDF. **Verify** `git log -1` shows the initial commit and `git status --short` is clean.
+  - Initialized Git on `main` using approved access and verified the ignore rules. Initial commit contains the source plan, planning documents, and `.gitignore`. Next, scaffold the npm package.
+
+## Package and CLI
+
+- [ ] Scaffold the npm package with `package.json`, a bin entry and an executable `bin/cli.js`. Keep dependencies minimal. **Verify** `npm pack --dry-run` includes the CLI and the local executable can be invoked.
+- [ ] Parse the required base ref and `--base-port`, `--current-port`, `--no-open`. **Verify** defaults (5174 base, 5173 current), custom ports, browser-open flag, and clear failures for missing ref or invalid arguments.
+
+## Git worktree (`src/git.js`)
+
+- [ ] Validate repository and base ref. **Verify** a temporary Git repository accepts local branches, remote-tracking refs and tags, and reports clear errors for missing refs and non-repositories.
+- [ ] Create an isolated temporary base worktree safely. **Verify** the checked-out snapshot matches the requested ref and the original checkout, including dirty changes, remains intact. Cover an already checked-out base branch according to the resolved worktree decision.
+- [ ] Remove the tool-created worktree safely. **Verify** removal clears its path and Git worktree registration without affecting the original checkout, including a repeated cleanup call.
+
+## React project detection (`src/detect.js`)
+
+- [ ] Read package metadata and recognize React projects. **Verify** valid React metadata is accepted and missing or non-React projects produce a clear error.
+- [ ] Detect npm, yarn and pnpm. **Verify** fixtures for each package manager select the correct command according to the agreed detection rules.
+- [ ] Detect the Vite React start script and port invocation. **Verify** common Vite package scripts resolve to the requested dev server command.
+- [ ] Detect the Create React App start script and port invocation. **Verify** a CRA fixture resolves to the correct script and requested port.
+- [ ] Detect the Next.js dev script and port invocation within the agreed basic support scope. **Verify** a Next.js fixture selects the correct command and port.
+- [ ] Prepare both checkouts to run using the agreed dependency and environment setup. **Verify** a fresh base worktree and the current checkout are runnable, including different dependency versions.
+
+## Server management (`src/server.js`)
+
+- [ ] Check requested ports for availability. **Verify** a listening socket and duplicate app ports produce clear errors and free ports are accepted.
+- [ ] Launch the two dev servers in their respective directories using the detected package managers and scripts. **Verify** fixture servers confirm their working directories and default/custom ports.
+- [ ] Wait for HTTP 200 from both servers. **Verify** delayed readiness succeeds, and a failed or non-ready server reports an error according to the agreed timeout behavior.
+- [ ] Stop the two server processes and their child processes. **Verify** previously bound ports are released on repeated shutdown and after a partial startup failure.
+
+## Comparison UI (`src/comparison/`)
+
+- [ ] Serve the comparison HTML with two full-viewport layers pointed at the chosen app ports. **Verify** a browser loads both fixture apps with the same viewport dimensions.
+- [ ] Implement the vertical wipe using `clip-path` or a mask and a single horizontally draggable divider. **Verify** dragging to each edge and the middle reveals the expected portions without resizing either app. Check keyboard access to the divider and that interactions can reach either visible layer.
+- [ ] Inject `injector.js` into both apps through the agreed injection mechanism. **Verify** it runs inside both app frames on initial load and after page navigation.
+
+## Synchronization (`src/sync/`)
+
+- [ ] Implement the parent `postMessage` bridge and frame message handlers. **Verify** a test message travels in both directions, only the intended frames can participate, and relayed messages do not echo indefinitely.
+- [ ] Synchronize path and query string for route changes in either frame, including client-side navigation and browser history. **Verify** React Router and supported Next.js navigation fixtures reach equivalent paths and queries on both sides without loops.
+- [ ] Synchronize vertical scroll and horizontal scroll where relevant with a short debounce. **Verify** scrolling either frame updates the other and both settle without bouncing.
+- [ ] Mirror basic clicks using captured and serialized events. **Verify** matching buttons work in both directions, an absent matching element is handled according to the agreed rules, and replayed clicks do not repeat indefinitely.
+- [ ] Mirror simple text field inputs. **Verify** values and corresponding React input handling update in both directions without feedback loops.
+- [ ] Mirror checkbox and select changes. **Verify** checked and selected states update React-managed components on both sides without duplicate events.
+
+## Hot reload resilience
+
+- [ ] Preserve native HMR/Fast Refresh for the current working tree through the comparison and injection mechanisms. **Verify** an edit appears in the current layer of Vite, CRA and supported Next.js fixtures while the base snapshot and slider remain usable.
+- [ ] Recover synchronization after current-frame reloads or Fast Refresh, using event delegation where possible. **Verify** repeated updates and full reloads retain working route, scroll and interaction sync without duplicate listeners.
+
+## CLI orchestration and cleanup (`src/index.js`, `bin/cli.js`)
+
+- [ ] Wire validation, worktree creation, app preparation, startup, readiness and comparison page hosting into the CLI. **Verify** a dirty React fixture launches both versions with the correct ports and renders the comparison page.
+- [ ] Open the comparison URL automatically unless `--no-open` is passed. **Verify** the browser opens after readiness with the default behavior and is suppressed with `--no-open`; the comparison URL remains accessible.
+- [ ] Register cleanup for `SIGINT`, `SIGTERM`, normal exit and failed startup according to the agreed recovery rules. **Verify** each exit path terminates both app processes, stops comparison hosting, clears any tool-created artifacts and removes the temporary worktree without altering the original files.
+
+## Documentation and end-to-end verification
+
+- [ ] Write `README.md` with usage examples, supported React setups, all CLI options, setup requirements and interaction-mirroring limitations. **Verify** the documented commands and options match the executable.
+- [ ] Verify the packed npm package via the `npx react-version-slider main` entry point in a temporary fixture. **Verify** both instances start, the comparison UI opens, and the default and custom ports work; repeat with `--no-open`.
+- [ ] Verify the complete comparison flow in supported React fixtures. **Verify** slider, bidirectional routes, scroll, clicks, form inputs, current-layer hot reload and Ctrl+C cleanup against all success criteria in `PLAN.md`.
